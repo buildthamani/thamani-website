@@ -151,8 +151,7 @@ export default function CareersPage() {
               calm about their money. So we hire the way we build — for belief over polish and
               psyche over CVs, because we can grow the skills but not the fire. Our culture is calm
               on purpose: low on drama, high on trust, and a little obsessed with making hard things
-              feel simple for the people who use us. (Arsenal allegiances and F1 obsessions
-              optional, but you&apos;ll be in good company.)
+              feel simple for the people who use us. (Insane Arsenal supporters, F1 wannabees, but you&apos;ll be in good company.)
             </p>
 
             {/* scroll cue → points to the role pane */}
