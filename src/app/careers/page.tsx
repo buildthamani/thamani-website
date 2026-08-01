@@ -26,7 +26,7 @@ const role = {
   meta: [
     { label: "Location", value: "Fully Remote" },
     { label: "Type", value: "Part-time / Contract" },
-    { label: "Budget", value: "KES 63,759" },
+    { label: "Budget", value: "KES 50,000" },
   ],
   intro: [
     "We're looking for a hands-on product marketing & growth manager to help more people discover, understand, and use Thamani.",
