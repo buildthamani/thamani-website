@@ -12,6 +12,7 @@ const footerLinks = {
     { label: "Features", href: "#clarity" },
   ],
   Company: [
+    { label: "Careers", href: "/careers" },
     { label: "Product", href: "https://build.thamani.app/articles/product/introduction" },
     { label: "Engineering", href: "https://build.thamani.app/articles/engineering/init" },
   ],
