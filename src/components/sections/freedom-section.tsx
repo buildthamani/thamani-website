@@ -51,13 +51,13 @@ function MarqueeRow({ testimonials, reverse = false }: { testimonials: typeof te
   return (
     <div className="relative flex overflow-hidden">
       <div
-        className="flex shrink-0"
+        className="marquee-track flex shrink-0"
         style={{
           animation: `${reverse ? "marquee-scroll-reverse" : "marquee-scroll"} 30s linear infinite`,
         }}
       >
         {items.map((t, i) => (
-          <div key={`${t.name}-${i}`} className="shrink-0 px-2">
+          <div key={`${t.name}-${i}`} className="shrink-0 px-2" aria-hidden={i >= testimonials.length ? true : undefined}>
             <TestimonialCard {...t} />
           </div>
         ))}
@@ -82,7 +82,13 @@ export function FreedomSection() {
   const marqueeOpacity = useTransform(scrollYProgress, [0.4, 0.65], [0, 1]);
 
   return (
-    <section ref={sectionRef} id="freedom" data-nav-theme="dark" className="relative md:sticky top-0 z-[4] bg-[#8A2BE2]">
+    <section
+      ref={sectionRef}
+      id="freedom"
+      data-nav-theme="dark"
+      data-stack
+      className="relative top-0 z-[4] bg-[#8A2BE2] md:sticky md:top-[var(--pin-top,0px)]"
+    >
       <style dangerouslySetInnerHTML={{ __html: `
         @keyframes marquee-scroll {
           0% { transform: translateX(0); }
@@ -92,11 +98,14 @@ export function FreedomSection() {
           0% { transform: translateX(-50%); }
           100% { transform: translateX(0); }
         }
+        @media (prefers-reduced-motion: reduce) {
+          .marquee-track { animation: none !important; }
+        }
       ` }} />
       <div className="relative mx-auto flex max-w-7xl flex-col justify-center px-6 py-24 md:min-h-screen md:py-28">
         <div className="flex flex-col gap-8 md:flex-row md:gap-16 lg:gap-20">
           {/* ── Left: Big bold "Build Freedom." ── */}
-          <motion.div className="shrink-0 md:w-[38%] md:pt-2" style={{ y: leftY, opacity: leftOpacity }}>
+          <motion.div data-reveal className="shrink-0 md:w-[38%] md:pt-2" style={{ y: leftY, opacity: leftOpacity }}>
             <h5 className="leading-[0.9] font-black tracking-[-0.03em] text-white select-none">
               <span className="block" style={{ fontSize: "clamp(3rem, 2.5rem + 4vw, 6.5rem)" }}>
                 Build
@@ -108,8 +117,9 @@ export function FreedomSection() {
           </motion.div>
 
           {/* ── Right: Title + Description + Testimonial marquee ── */}
-          <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-col md:overflow-hidden">
             <motion.h6
+              data-reveal
               className="leading-[1.1] font-semibold tracking-[-0.02em] text-white"
               style={{
                 y: rightY,
@@ -121,6 +131,7 @@ export function FreedomSection() {
             </motion.h6>
 
             <motion.p
+              data-reveal
               className="mt-4 max-w-md leading-relaxed font-medium text-white/60"
               style={{
                 y: rightY,
@@ -133,7 +144,13 @@ export function FreedomSection() {
             </motion.p>
 
             {/* Testimonial marquee — two rows, opposite scroll directions */}
-            <motion.div className="mt-8 flex flex-col gap-3 md:mt-10" style={{ y: marqueeY, opacity: marqueeOpacity }}>
+            <motion.div data-reveal className="mt-[30px]" style={{ y: marqueeY, opacity: marqueeOpacity }}>
+              <p className="text-xs font-semibold tracking-[0.06em] text-white/75 uppercase">
+                From people using Thamani on Android
+              </p>
+            </motion.div>
+            {/* On phone the rows run to both screen edges, past the section padding. */}
+            <motion.div data-reveal className="-mx-6 mt-8 flex flex-col gap-3 md:mx-0 md:mt-10" style={{ y: marqueeY, opacity: marqueeOpacity }}>
               <MarqueeRow testimonials={testimonialsRow1} />
               <MarqueeRow testimonials={testimonialsRow2} reverse />
             </motion.div>

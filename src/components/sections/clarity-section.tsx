@@ -2,6 +2,7 @@
 
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
+import { TransactionProof } from "@/components/sections/transaction-proof";
 
 export function ClaritySection() {
   const sectionRef = useRef<HTMLElement>(null);
@@ -23,12 +24,13 @@ export function ClaritySection() {
       ref={sectionRef}
       id="clarity"
       data-nav-theme="dark"
-      className="relative top-0 z-[2] bg-[#0050FF] md:sticky"
+      data-stack
+      className="relative top-0 z-[2] bg-[#0050FF] md:sticky md:top-[var(--pin-top,0px)]"
     >
       <div className="relative z-10 mx-auto flex max-w-7xl flex-col justify-center px-6 py-24 md:min-h-screen md:py-28">
         <div className="flex flex-col gap-10 md:flex-row md:gap-16 lg:gap-20">
           {/* ── Left: Big bold "Build Clarity." ── */}
-          <motion.div className="shrink-0 md:w-[38%] md:pt-2" style={{ y: leftY, opacity: leftOpacity }}>
+          <motion.div data-reveal className="shrink-0 md:w-[38%] md:pt-2" style={{ y: leftY, opacity: leftOpacity }}>
             <h5 className="leading-[0.9] font-black tracking-[-0.03em] text-white select-none">
               <span className="block" style={{ fontSize: "clamp(3rem, 2.5rem + 4vw, 6.5rem)" }}>
                 Build
@@ -43,6 +45,7 @@ export function ClaritySection() {
           <div className="flex flex-1 flex-col">
             {/* Title */}
             <motion.h6
+              data-reveal
               className="leading-[1.1] font-semibold tracking-[-0.02em] text-white"
               style={{
                 y: rightY,
@@ -55,6 +58,7 @@ export function ClaritySection() {
 
             {/* Description */}
             <motion.p
+              data-reveal
               className="mt-4 max-w-md leading-relaxed font-normal text-white/65"
               style={{
                 y: rightY,
@@ -68,6 +72,7 @@ export function ClaritySection() {
 
             {/* Cards */}
             <motion.div
+              data-reveal
               className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 md:mt-10"
               style={{ y: cardsY, opacity: cardsOpacity }}
             >
@@ -126,6 +131,9 @@ export function ClaritySection() {
                 </p>
               </div>
             </motion.div>
+
+            {/* Real screen: the M-PESA message becomes a transaction row */}
+            <TransactionProof />
           </div>
         </div>
       </div>

@@ -4,6 +4,8 @@ import { useEffect, useState, useCallback } from "react";
 import Image from "next/image";
 import { motion, AnimatePresence } from "motion/react";
 import * as Dialog from "@radix-ui/react-dialog";
+import { PLAY_STORE_URL } from "@/lib/links";
+import { trackPlayTap } from "@/lib/analytics";
 
 const navLinks = [
   { label: "Clarity", href: "#clarity" },
@@ -11,61 +13,33 @@ const navLinks = [
   { label: "Freedom", href: "#freedom" },
 ];
 
-const PLAY_STORE_URL =
-  "https://play.google.com/store/apps/details?id=org.bizilabs.app.thamani";
-
 export function PersistentNav() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [activeLink, setActiveLink] = useState<string | null>(null);
 
-  // Track which sticky section is visually on top via scroll position.
-  // All sticky sections share the same offsetTop and IntersectionObserver
-  // reports them all as fully visible, so we compute scroll ranges from
-  // DOM order instead — each section "owns" one viewport-height of scroll.
+  // Highlight the section that sits across the middle of the screen. Sticky
+  // sections stay at the top once pinned, so a section counts until the one
+  // after it reaches the middle. The highlight clears after Freedom.
   useEffect(() => {
-    const navIds = new Set(navLinks.map((l) => l.href.replace("#", "")));
-
-    const buildRanges = () => {
-      const main = document.querySelector("main");
-      if (!main) return [];
-
-      const stickySections = Array.from(main.children).filter((el) => {
-        const s = window.getComputedStyle(el);
-        return s.position === "sticky" && navIds.has(el.id);
-      }) as HTMLElement[];
-
-      if (stickySections.length === 0) return [];
-
-      return stickySections.map((el, i) => ({
-        id: el.id,
-        start: el.offsetTop,
-        end: i < stickySections.length - 1
-          ? stickySections[i + 1].offsetTop
-          : el.offsetTop + window.innerHeight,
-      }));
-    };
-
-    let ranges = buildRanges();
-
     const update = () => {
-      if (ranges.length === 0) ranges = buildRanges();
-
-      const scrollY = window.scrollY;
+      const mid = window.innerHeight * 0.5;
       let active: string | null = null;
-
-      for (const r of ranges) {
-        if (scrollY >= r.start && scrollY < r.end) active = `#${r.id}`;
+      for (const link of navLinks) {
+        const el = document.getElementById(link.href.slice(1));
+        const next = el?.nextElementSibling;
+        if (el && next && el.getBoundingClientRect().top < mid && next.getBoundingClientRect().top > mid) {
+          active = link.href;
+        }
       }
-
       setActiveLink(active);
     };
 
     update();
     window.addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", () => { ranges = buildRanges(); update(); });
+    window.addEventListener("resize", update);
     return () => {
       window.removeEventListener("scroll", update);
-      window.removeEventListener("resize", () => { ranges = buildRanges(); update(); });
+      window.removeEventListener("resize", update);
     };
   }, []);
 
@@ -126,6 +100,7 @@ export function PersistentNav() {
                   href={PLAY_STORE_URL}
                   target="_blank"
                   rel="noopener noreferrer"
+                  onClick={() => trackPlayTap("nav")}
                   className="inline-flex items-center gap-2 rounded-full bg-blue-600 px-8 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#EFAA43] hover:text-black"
                   initial={{ opacity: 0, scale: 0.9, x: 10 }}
                   animate={{ opacity: 1, scale: 1, x: 0 }}
@@ -231,6 +206,7 @@ export function PersistentNav() {
                         href={PLAY_STORE_URL}
                         target="_blank"
                         rel="noopener noreferrer"
+                        onClick={() => trackPlayTap("menu")}
                         className="mt-auto inline-flex items-center justify-center gap-2.5 rounded-full bg-[#0f0f0f] px-6 py-3.5 text-sm font-semibold text-white"
                       >
                         Experience Thamani

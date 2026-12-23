@@ -30,6 +30,8 @@ export function CustomCursor() {
   useEffect(() => {
     const mq = window.matchMedia("(hover: hover)");
     if (!mq.matches) return;
+    // Reduce motion keeps the normal cursor.
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
     const wrapper = wrapperRef.current;
     if (!wrapper) return;
@@ -60,7 +62,7 @@ export function CustomCursor() {
   return (
     <div
       ref={wrapperRef}
-      className="pointer-events-none fixed top-0 left-0 z-[9999]"
+      className="pointer-events-none fixed top-0 left-0 z-[9999] motion-reduce:hidden"
       style={{ opacity: visible ? 1 : 0, transition: "opacity 0.2s ease" }}
     >
       {/* Inner dot — scales & pulses independently of position */}

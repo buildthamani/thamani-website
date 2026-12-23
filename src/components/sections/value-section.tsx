@@ -2,6 +2,7 @@
 
 import { motion, useScroll, useTransform } from "motion/react";
 import { useRef } from "react";
+import { ValueScreens } from "@/components/sections/value-screens";
 
 const cardColors = [
   { bg: "#DDC9F8", text: "#190D30", iconBg: "#B280EF", iconHoverBg: "rgba(25, 13, 48, 0.18)" },
@@ -102,11 +103,17 @@ export function ValueSection() {
   const cardsOpacity = useTransform(scrollYProgress, [0.4, 0.65], [0, 1]);
 
   return (
-    <section ref={sectionRef} id="value" data-nav-theme="light" className="relative md:sticky top-0 z-[3] bg-white">
+    <section
+      ref={sectionRef}
+      id="value"
+      data-nav-theme="light"
+      data-stack
+      className="relative top-0 z-[3] bg-white md:sticky md:top-[var(--pin-top,0px)]"
+    >
       <div className="relative mx-auto flex max-w-7xl flex-col justify-center px-6 py-24 md:min-h-screen md:py-28">
         <div className="flex flex-col gap-10 md:flex-row md:gap-16 lg:gap-20">
           {/* ── Left: Big bold "Build Value." ── */}
-          <motion.div className="shrink-0 md:w-[38%] md:pt-2" style={{ y: leftY, opacity: leftOpacity }}>
+          <motion.div data-reveal className="shrink-0 md:w-[38%] md:pt-2" style={{ y: leftY, opacity: leftOpacity }}>
             <h5 className="leading-[0.9] font-black tracking-[-0.03em] text-[#0f0f0f] select-none">
               <span className="block" style={{ fontSize: "clamp(3rem, 2.5rem + 4vw, 6.5rem)" }}>
                 Build
@@ -121,6 +128,7 @@ export function ValueSection() {
           <div className="flex flex-1 flex-col">
             {/* Title */}
             <motion.h6
+              data-reveal
               className="leading-[1.1] font-semibold tracking-[-0.02em] text-[#0f0f0f]"
               style={{
                 y: rightY,
@@ -133,6 +141,7 @@ export function ValueSection() {
 
             {/* Description */}
             <motion.p
+              data-reveal
               className="mt-4 max-w-md leading-relaxed font-normal text-[#727472]"
               style={{
                 y: rightY,
@@ -145,6 +154,7 @@ export function ValueSection() {
 
             {/* 4 Feature cards — 2×2 grid */}
             <motion.div
+              data-reveal
               className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 md:mt-10"
               style={{ y: cardsY, opacity: cardsOpacity }}
             >
@@ -183,6 +193,9 @@ export function ValueSection() {
             </motion.div>
           </div>
         </div>
+
+        {/* One real screen beside each promise */}
+        <ValueScreens />
       </div>
     </section>
   );
