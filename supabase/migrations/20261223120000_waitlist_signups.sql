@@ -9,8 +9,9 @@
 -- unique constraint lets public.waitlist_join insert with
 -- `on conflict (email) do nothing`, so joining twice never adds a row or
 -- changes joined_at. Someone who unsubscribed and joins again is
--- resubscribed: unsubscribed_at and welcome_sent_at are cleared, so the
--- welcome email goes out again.
+-- resubscribed: unsubscribed_at, welcome_sent_at and ready_sent_at are
+-- cleared, so their first email (the welcome, or email 3 after launch) goes
+-- out again.
 --
 -- Backend-only, like edge_rate_limits: RLS on and every grant revoked from
 -- anon and authenticated, so no client can read or write it. Only the
@@ -32,7 +33,7 @@ create table if not exists public.waitlist_signups (
   setup_sent_at    timestamptz,
   ready_sent_at    timestamptz,
   -- Goes up by one each time someone rejoins after unsubscribing, so the
-  -- new welcome email isn't dropped as a repeat of the first one.
+  -- email they get again isn't dropped as a repeat of the first one.
   welcome_round    integer not null default 0,
   constraint waitlist_signups_email_key unique (email)
 );
@@ -79,6 +80,7 @@ begin
     update public.waitlist_signups as w
        set unsubscribed_at = null,
            welcome_sent_at = null,
+           ready_sent_at   = null,
            welcome_round   = w.welcome_round + 1
      where w.email = p_email
        and w.unsubscribed_at is not null

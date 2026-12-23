@@ -3,6 +3,9 @@
 //   2. sends email 2 (how setup works) a few days after joining, only when
 //      WAITLIST_SETUP_EMAIL=on.
 // Everyone with unsubscribed_at set is skipped by the store's queries.
+// Once WAITLIST_LAUNCHED=on it sends nothing: emails 1 and 2 are for before
+// launch, and email 3 goes out from the join route and the launch script.
+// It still reports any missing READY_* settings (names only).
 // Returns counts only, never addresses.
 
 import { sendWaitlistEmail, type Sending } from "./backend.ts";
@@ -13,6 +16,9 @@ export interface JobResult {
   welcome: { sent: number; failed: number };
   setup: { sent: number; failed: number; on: boolean };
   stoppedEarly: boolean;
+  launched: boolean;
+  /** Launched but email 3 can't go out: the READY_* settings to add. */
+  readyMissing?: string[];
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -32,7 +38,12 @@ export async function runDailyJob(
     welcome: { sent: 0, failed: 0 },
     setup: { sent: 0, failed: 0, on: config.setupEmailOn },
     stoppedEarly: false,
+    launched: config.launched,
   };
+  if (config.launched) {
+    if (!config.ready.ok) result.readyMissing = config.ready.missing;
+    return result;
+  }
   let budget = config.dailySendCap;
 
   const run = async (

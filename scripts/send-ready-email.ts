@@ -3,13 +3,14 @@
 //   node --env-file=.env.local scripts/send-ready-email.ts           # dry run: counts only
 //   node --env-file=.env.local scripts/send-ready-email.ts --send    # sends
 //
-// Needs the waitlist settings from src/lib/waitlist/config.ts plus:
+// Needs the waitlist settings from src/lib/waitlist/config.ts plus all of:
 //   READY_APP_STORE_URL     the App Store link
 //   READY_SETUP_GUIDE_URL   the Shortcut setup guide
-//   READY_FREE_DAYS_TERMS   optional: only if the free days work in the released
-//                           iPhone app; the exact iPhone terms and App Store
-//                           price, which follow "You can use Thamani free for up
-//                           to 14 days."
+//   READY_FREE_DAYS_TERMS   if the free days work in the released iPhone app,
+//                           the exact iPhone terms and App Store price, which
+//                           follow "You can use Thamani free for up to 14
+//                           days."; otherwise "none" to leave that out.
+// The same values are used by the join route once WAITLIST_LAUNCHED=on.
 // WAITLIST_EMAIL_REPLY_TO must be the inbox of whoever answers replies.
 //
 // Sends to everyone not unsubscribed who hasn't had it yet, up to
@@ -21,17 +22,14 @@ import { readyEmail } from "../src/lib/waitlist/emails.ts";
 import { MailerError } from "../src/lib/waitlist/mailer.ts";
 
 const send = process.argv.includes("--send");
-const appStoreUrl = process.env.READY_APP_STORE_URL?.trim() ?? "";
-const setupGuideUrl = process.env.READY_SETUP_GUIDE_URL?.trim() ?? "";
-const freeDaysTerms = process.env.READY_FREE_DAYS_TERMS?.trim() || undefined;
-
-if (!/^https:\/\//.test(appStoreUrl) || !/^https:\/\//.test(setupGuideUrl)) {
-  console.error("Set READY_APP_STORE_URL and READY_SETUP_GUIDE_URL (https links) first.");
+const sending = getSending();
+const { ready } = sending.config;
+if (!ready.ok) {
+  console.error(`Set these first: ${ready.missing.join(", ")}.`);
   process.exit(1);
 }
-
-const sending = getSending();
-const content = readyEmail({ appStoreUrl, setupGuideUrl, freeDaysTerms });
+const content = readyEmail(ready.inputs);
+const freeDaysTerms = ready.inputs.freeDaysTerms;
 const due = await sending.store.dueReady(sending.config.dailySendCap);
 
 if (!send) {

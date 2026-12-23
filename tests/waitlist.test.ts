@@ -57,7 +57,7 @@ test("switched off, nothing is saved; supabase mode without settings refuses", (
   assert.throws(() => getBackend({ VERCEL_ENV: "production" }), WaitlistStoreUnavailableError);
   assert.throws(() => getBackend({ VERCEL_ENV: "production", WAITLIST_FORM: "supabase" }), /settings missing/);
   const standIn = getBackend({ VERCEL_ENV: "preview" });
-  assert.equal(standIn.welcome, undefined, "the stand-in sends no email");
+  assert.equal(standIn.firstEmail, undefined, "the stand-in sends no email");
 });
 
 function post(body: unknown, ip = "1.1.1.1") {
@@ -88,7 +88,7 @@ test("handler saves once, then reports already on the list", async () => {
 test("handler sends the welcome only for a new signup, after responding", async () => {
   const welcomed: { id: number; email: string }[] = [];
   const deferred: (() => Promise<void>)[] = [];
-  const b: Backend = { ...backend(), welcome: async (s) => void welcomed.push(s) };
+  const b: Backend = { ...backend(), firstEmail: async (s) => void welcomed.push(s) };
   const handler = createWaitlistHandler({ getBackend: () => b, defer: (task) => void deferred.push(task) });
 
   assert.equal((await handler(post({ email: "Wanjiru@Gmail.com" }))).status, 201);
@@ -102,7 +102,7 @@ test("rejoining after unsubscribing resubscribes, sends the welcome again and lo
   const welcomed: { id: number; email: string; round?: number }[] = [];
   const deferred: (() => Promise<void>)[] = [];
   const store = new MemoryWaitlistStore();
-  const b: Backend = { ...backend(store), welcome: async (s) => void welcomed.push(s) };
+  const b: Backend = { ...backend(store), firstEmail: async (s) => void welcomed.push(s) };
   const handler = createWaitlistHandler({ getBackend: () => b, defer: (task) => void deferred.push(task) });
 
   const first = await handler(post({ email: "wanjiru@gmail.com" }));
@@ -139,7 +139,7 @@ test("a failed welcome send does not fail the join", async () => {
   const deferred: (() => Promise<void>)[] = [];
   const b: Backend = {
     ...backend(),
-    welcome: async () => {
+    firstEmail: async () => {
       throw new Error("Resend send failed (500)");
     },
   };

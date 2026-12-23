@@ -18,7 +18,12 @@ export async function GET(request: Request) {
     return Response.json({ skipped: "waitlist is not on" });
   }
   try {
-    return Response.json(await runDailyJob(getSending()));
+    const result = await runDailyJob(getSending());
+    if (result.readyMissing) {
+      // Setting names only. Launched, but email 3 can't go out to new joiners.
+      console.warn(`Waitlist launched but email 3 is not set up: ${result.readyMissing.join(", ")}`);
+    }
+    return Response.json(result);
   } catch {
     // No error details: they could carry an address.
     return Response.json({ error: "daily job failed" }, { status: 500 });

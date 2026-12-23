@@ -67,10 +67,12 @@ export function createWaitlistHandler({ getBackend, defer = (task) => void task(
       const saved = await backend.store.add(email);
       if (saved.result === "exists") return json("already", 200);
 
-      const { welcome } = backend;
-      if (welcome) {
-        // A failed send is retried by the daily job (welcome_sent_at stays empty).
-        defer(() => welcome({ id: saved.id, email, round: saved.round }).catch(() => {}));
+      const { firstEmail } = backend;
+      if (firstEmail) {
+        // Before launch, a failed welcome is retried by the daily job
+        // (welcome_sent_at stays empty). After launch, a failed email 3 is
+        // picked up by the next run of scripts/send-ready-email.ts.
+        defer(() => firstEmail({ id: saved.id, email, round: saved.round }).catch(() => {}));
       }
       return json("joined", 201);
     } catch {

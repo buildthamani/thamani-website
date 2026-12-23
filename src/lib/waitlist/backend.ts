@@ -2,7 +2,7 @@
 // Server only, and free of Next.js imports so it can be tested with node --test.
 
 import { readWaitlistConfig, type WaitlistConfig } from "./config.ts";
-import { renderEmail, welcomeEmail, type EmailContent } from "./emails.ts";
+import { readyEmail, renderEmail, welcomeEmail, type EmailContent } from "./emails.ts";
 import { ResendMailer, type Mailer } from "./mailer.ts";
 import { getWaitlistMode } from "./mode.ts";
 import { RateLimiter } from "./rate-limit.ts";
@@ -26,8 +26,12 @@ export interface Limiter {
 export interface Backend {
   store: WaitlistStore;
   limiter: Limiter;
-  /** Sends email 1 to a new signup. Absent on the stand-in, which sends nothing. */
-  welcome?: (signup: Signup) => Promise<void>;
+  /**
+   * Sends the first email to a new signup (or someone rejoining): email 1, or
+   * email 3 once WAITLIST_LAUNCHED=on. Absent on the stand-in, which sends
+   * nothing, and when launched without email 3's READY_* settings.
+   */
+  firstEmail?: (signup: Signup) => Promise<void>;
 }
 
 // 5 tries per visitor every 10 minutes.
@@ -65,14 +69,27 @@ export async function sendWaitlistEmail(
 ): Promise<void> {
   const token = createUnsubscribeToken(signup.id, sending.config.secret);
   const rendered = renderEmail(content, sending.config.siteUrl, token);
-  // A rejoin after unsubscribing gets a new key, so Resend doesn't drop the new welcome as a repeat.
-  const round = kind === "welcome" && signup.round ? `-${signup.round}` : "";
+  // A rejoin after unsubscribing gets a new key, so Resend doesn't drop the new email as a repeat.
+  const round = kind !== "setup" && signup.round ? `-${signup.round}` : "";
   await sending.mailer.send({
     to: signup.email,
     ...rendered,
     idempotencyKey: `waitlist-${kind}-${signup.id}${round}`,
   });
   await sending.store.markSent(signup.id, COLUMN[kind]);
+}
+
+/**
+ * Email 1 before launch; email 3 after. Launched but missing any READY_*
+ * setting: undefined, so nothing is sent (the signup is still saved, and the
+ * daily job reports the missing names).
+ */
+export function firstEmailSender(sending: Sending): ((signup: Signup) => Promise<void>) | undefined {
+  const { config } = sending;
+  if (!config.launched) return (signup) => sendWaitlistEmail(sending, signup, "welcome", welcomeEmail);
+  if (!config.ready.ok) return undefined;
+  const content = readyEmail(config.ready.inputs);
+  return (signup) => sendWaitlistEmail(sending, signup, "ready", content);
 }
 
 export function getBackend(env: Env = process.env, fetchImpl: typeof fetch = fetch): Backend {
@@ -94,6 +111,6 @@ export function getBackend(env: Env = process.env, fetchImpl: typeof fetch = fet
     limiter: {
       consume: (caller) => shared.consume(`waitlist-join:${hashForRateLimit(caller, config.secret)}`),
     },
-    welcome: (signup) => sendWaitlistEmail(sending, signup, "welcome", welcomeEmail),
+    firstEmail: firstEmailSender(sending),
   };
 }

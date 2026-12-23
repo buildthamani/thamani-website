@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readWaitlistConfig, type WaitlistConfig } from "../src/lib/waitlist/config.ts";
+import { readReadyInputs, readWaitlistConfig, type WaitlistConfig } from "../src/lib/waitlist/config.ts";
+import { firstEmailSender, getBackend } from "../src/lib/waitlist/backend.ts";
+import { createWaitlistHandler } from "../src/lib/waitlist/handler.ts";
 import { SupabaseRateLimiter, SupabaseWaitlistStore } from "../src/lib/waitlist/supabase.ts";
 import { MailerError, ResendMailer, type Mailer, type OutgoingEmail } from "../src/lib/waitlist/mailer.ts";
 import { readyEmail, renderEmail, setupEmail, welcomeEmail } from "../src/lib/waitlist/emails.ts";
@@ -264,4 +266,118 @@ test("unsubscribe: the button and one-click both work; GET only redirects", asyn
   assert.equal(get.status, 303);
   assert.match(String(get.headers.get("location")), /\/unsubscribe\?t=9\./);
   assert.deepEqual(unsubscribed, [9, 9], "GET unsubscribes nobody");
+});
+
+// ---- Launch switch: WAITLIST_LAUNCHED ----
+
+const READY = {
+  READY_APP_STORE_URL: "https://apps.apple.com/app/thamani/id1",
+  READY_SETUP_GUIDE_URL: "https://www.thamani.app/iphone-setup",
+  READY_FREE_DAYS_TERMS: "none",
+};
+
+test("email 3 settings: all three required, names only when missing", () => {
+  const empty = readReadyInputs({});
+  assert.deepEqual(empty, { ok: false, missing: ["READY_APP_STORE_URL", "READY_SETUP_GUIDE_URL", "READY_FREE_DAYS_TERMS"] });
+
+  const bad = readReadyInputs({ ...READY, READY_APP_STORE_URL: "REPLACE_ME", READY_SETUP_GUIDE_URL: "http://x.com" });
+  assert.deepEqual(bad, { ok: false, missing: ["READY_APP_STORE_URL", "READY_SETUP_GUIDE_URL"] });
+
+  const none = readReadyInputs(READY);
+  assert.ok(none.ok && none.inputs.freeDaysTerms === undefined, '"none" leaves the free-days paragraph out');
+  const terms = readReadyInputs({ ...READY, READY_FREE_DAYS_TERMS: "Then KES 299 a month." });
+  assert.ok(terms.ok && terms.inputs.freeDaysTerms === "Then KES 299 a month.");
+
+  assert.equal(readWaitlistConfig(ENV).launched, false, "off unless set to on");
+  assert.equal(readWaitlistConfig({ ...ENV, WAITLIST_LAUNCHED: "on" }).launched, true);
+});
+
+function mailbox() {
+  const sent: OutgoingEmail[] = [];
+  const mailer: Mailer = { send: async (e) => void sent.push(e) };
+  return { sent, mailer };
+}
+
+test("switch off (today): a joiner gets email 1", async () => {
+  const { sent, mailer } = mailbox();
+  const store = new FakeStore();
+  await firstEmailSender(sendingWith(store, mailer, readWaitlistConfig({ ...ENV, ...READY })))!({ id: 5, email: "a@gmail.com", round: 0 });
+  assert.equal(sent[0].subject, welcomeEmail.subject);
+  assert.equal(sent[0].idempotencyKey, "waitlist-welcome-5");
+  assert.deepEqual(store.marked, ["welcome_sent_at:5"]);
+});
+
+test("switch on: a new joiner gets email 3 right away, not email 1", async () => {
+  const { sent, mailer } = mailbox();
+  const store = new FakeStore();
+  const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
+  await firstEmailSender(sendingWith(store, mailer, config))!({ id: 5, email: "a@gmail.com", round: 0 });
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].subject, "Thamani is ready for your iPhone");
+  assert.ok(sent[0].text.includes(READY.READY_APP_STORE_URL));
+  assert.equal(sent[0].idempotencyKey, "waitlist-ready-5");
+  assert.deepEqual(store.marked, ["ready_sent_at:5"]);
+});
+
+test("switch on: someone rejoining after unsubscribing gets email 3 again, with a new key", async () => {
+  const { sent, mailer } = mailbox();
+  const store = new FakeStore();
+  const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
+  await firstEmailSender(sendingWith(store, mailer, config))!({ id: 5, email: "a@gmail.com", round: 2 });
+  assert.equal(sent[0].subject, "Thamani is ready for your iPhone");
+  assert.equal(sent[0].idempotencyKey, "waitlist-ready-5-2");
+});
+
+test("switch on without the READY_* settings: the join is saved, nothing is sent, no address logged", async () => {
+  const env = { ...ENV, WAITLIST_FORM: "supabase", VERCEL_ENV: "production", WAITLIST_LAUNCHED: "on", READY_APP_STORE_URL: "REPLACE_ME" };
+  const { impl, calls } = fakeFetch((call) => {
+    if (call.url.endsWith("/rpc/consume_rate_limit")) return Response.json(true);
+    if (call.url.endsWith("/rpc/waitlist_join")) return Response.json([{ outcome: "added", signup_id: 9, round: 0 }]);
+    return Response.json({ id: "x" });
+  });
+  const backend = getBackend(env, impl);
+  assert.equal(backend.firstEmail, undefined, "refuses to send email 3 without its links and terms");
+
+  const logged: unknown[] = [];
+  const original = { log: console.log, warn: console.warn, error: console.error };
+  console.log = console.warn = console.error = (...args: unknown[]) => void logged.push(...args);
+  const deferred: (() => Promise<void>)[] = [];
+  try {
+    const handler = createWaitlistHandler({ getBackend: () => backend, defer: (t) => void deferred.push(t) });
+    const res = await handler(
+      new Request("http://localhost/api/waitlist", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": "1.1.1.1" },
+        body: JSON.stringify({ email: "a@gmail.com" }),
+      }),
+    );
+    assert.equal(res.status, 201);
+    await Promise.all(deferred.map((t) => t()));
+  } finally {
+    Object.assign(console, original);
+  }
+  assert.equal(deferred.length, 0);
+  assert.ok(!calls.some((c) => c.url.includes("resend.com")), "no email sent");
+  assert.ok(!JSON.stringify(logged).includes("gmail"), "no address logged");
+
+  // The daily job names what's missing (names only) and sends nothing.
+  const store = new FakeStore();
+  store.welcome = [{ id: 1, email: "a@gmail.com" }];
+  const { sent, mailer } = mailbox();
+  const result = await runDailyJob(sendingWith(store, mailer, readWaitlistConfig(env)), { sleep: async () => {} });
+  assert.deepEqual(result.readyMissing, ["READY_APP_STORE_URL", "READY_SETUP_GUIDE_URL", "READY_FREE_DAYS_TERMS"]);
+  assert.equal(sent.length, 0);
+});
+
+test("switch on: the daily job sends no email 1 or 2 to anyone", async () => {
+  const { sent, mailer } = mailbox();
+  const store = new FakeStore();
+  store.welcome = [{ id: 1, email: "a@gmail.com" }];
+  store.setup = [{ id: 2, email: "b@gmail.com" }];
+  const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on", WAITLIST_SETUP_EMAIL: "on" });
+  const result = await runDailyJob(sendingWith(store, mailer, config), { sleep: async () => {} });
+  assert.equal(sent.length, 0);
+  assert.deepEqual(store.marked, []);
+  assert.equal(result.launched, true);
+  assert.equal(result.readyMissing, undefined);
 });
