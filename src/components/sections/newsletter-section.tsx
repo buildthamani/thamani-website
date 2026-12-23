@@ -1,32 +1,87 @@
 "use client";
 
 import { motion, useScroll, useTransform } from "motion/react";
-import { useRef, useState } from "react";
-import { MagneticButton } from "@/components/ui/magnetic-button";
+import { useId, useRef, useState, type ReactNode } from "react";
+import { PlayBadge } from "@/components/ui/play-badge";
+import { IPHONE_SECTION_ID } from "@/lib/links";
 
-const PLAY_STORE_URL =
-  "https://play.google.com/store/apps/details?id=org.bizilabs.app.thamani";
-
-const faqs = [
+const faqs: { q: string; a: ReactNode }[] = [
   {
     q: "Is my data safe and private?",
-    a: "Absolutely. Thamani processes everything on your device. Your financial data is never uploaded, stored on servers, or shared with anyone — it stays entirely on your phone.",
+    a: (
+      <p>
+        Absolutely. Thamani processes everything on your device. Your financial data is never uploaded, stored on
+        servers, or shared with anyone — it stays entirely on your phone.
+      </p>
+    ),
+  },
+  {
+    q: "Is Thamani on iPhone?",
+    a: (
+      <p>
+        Coming soon. Join the waitlist and we&apos;ll email you the link when it&apos;s ready.{" "}
+        <a href={`#${IPHONE_SECTION_ID}`} className="text-[#7dd1ff]">
+          Join the waitlist
+        </a>
+      </p>
+    ),
+  },
+  {
+    q: "How will it work on iPhone?",
+    a: (
+      <p>
+        iPhone apps can&apos;t read your SMS, so you&apos;ll set up a Shortcut that passes your M-PESA messages to
+        Thamani. We&apos;ll explain how it works by email before the app is ready. Your record will start from the day
+        you set it up, so your earlier messages won&apos;t be in the first version.
+      </p>
+    ),
   },
   {
     q: "Can the app work offline?",
-    a: "Thamani is built to be offline-first. Some features works without an internet connection — your transactions, categories, insights, and budgets are always available.",
+    a: (
+      <p>
+        Yes, for everyday use. Your transactions, categories, insights and budgets are there without an internet
+        connection. You need the internet to set up Thamani the first time, sign in, back up, start a trial or pay for
+        a plan.
+      </p>
+    ),
   },
   {
     q: "Is there a free trial?",
-    a: "Thamani is free for the first 10 days with full access to all features. After that, a subscription starts at KES 150/month to keep everything running smoothly.",
+    a: (
+      <>
+        <p>Yes. On Android you can get up to 14 days free.</p>
+        <p>
+          <b>The first 7 days</b> start when you first open Thamani. You don&apos;t need an account, but you&apos;ll
+          verify your phone number with a code.
+        </p>
+        <p>
+          <b>The next 7</b> are a free trial of the Premium monthly plan on Google Play. You sign in and add a payment
+          method to start it. It replaces any free days you have left, so finish your first 7 before you begin.
+        </p>
+        <p>
+          <b>If you don&apos;t want to pay,</b> cancel in your Google Play subscriptions before the trial ends.
+          Otherwise Premium continues at KES 299 a month.
+        </p>
+        <p>
+          <b>When your free days end</b> and you don&apos;t have a plan, Thamani stops reading new messages. You can
+          still see everything it already has.
+        </p>
+      </>
+    ),
   },
   {
     q: "Which messages does Thamani support?",
-    a: "Thamani currently only supports M-PESA SMS messages automatically.",
+    a: <p>Thamani picks up M-PESA messages automatically. It doesn&apos;t read bank messages for now.</p>,
   },
   {
     q: "Can I export my data?",
-    a: "Yes. You can generate and export financial statements anytime — perfect for personal records or sharing with an accountant.",
+    a: (
+      <p>
+        Yes. You can generate and export financial statements anytime — perfect for personal records or sharing with an
+        accountant.
+      </p>
+    ),
   },
 ];
 
@@ -44,11 +99,11 @@ export function NewsletterSection() {
   const rightOpacity = useTransform(scrollYProgress, [0.3, 0.55], [0, 1]);
 
   return (
-    <section ref={sectionRef} className="relative md:sticky top-0 z-[5] bg-[#0f0f0f]">
+    <section ref={sectionRef} className="relative top-0 z-[5] bg-[#0f0f0f]">
       <div className="relative mx-auto flex max-w-7xl flex-col justify-center px-6 py-24 md:min-h-screen md:py-28">
-        <div className="flex flex-col gap-10 md:flex-row md:gap-16 lg:gap-20">
+        <div className="flex flex-col gap-11 md:flex-row md:gap-16 lg:gap-20">
           {/* ── Left: Build Thamani + Description + Subscribe ── */}
-          <motion.div className="shrink-0 md:w-[38%]" style={{ y: leftY, opacity: leftOpacity }}>
+          <motion.div data-reveal className="order-2 shrink-0 md:order-1 md:w-[38%]" style={{ y: leftY, opacity: leftOpacity }}>
             <h5 className="leading-[0.9] font-black tracking-[-0.03em] text-white select-none">
               <span
                 className="block"
@@ -72,39 +127,30 @@ export function NewsletterSection() {
               make your finances easy, private, and extremely enjoyable.
             </p>
 
-            {/* CTA — hero primary. Nav CTA observes this element. */}
-                    <motion.div
-                      id="hero-cta"
-                      className="mt-4 md:mt-6"
-                      initial={{ opacity: 0, y: 20 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.8,
-                        delay: 0.3,
-                        ease: [0.22, 1, 0.36, 1],
-                      }}
-                    >
-                      <MagneticButton
-                        as="a"
-                        href={PLAY_STORE_URL}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex animate-bounce items-center justify-center gap-2.5 rounded-full border-2 border-solid border-black bg-[#EFAA43] px-8 py-4 text-base font-semibold text-black"
-                      >
-                        <svg
-                          className="inline-flex h-5 w-5"
-                          viewBox="0 0 24 24"
-                          fill="currentColor"
-                        >
-                          <path d="M3.609 1.814L13.792 12 3.61 22.186a.996.996 0 0 1-.61-.92V2.734a1 1 0 0 1 .609-.92zm10.89 10.893l2.302 2.302-10.937 6.333 8.635-8.635zm3.199-3.199l2.302 2.302-2.302 2.302L15.396 12l2.302-2.302zM5.864 2.658L16.8 9.99l-2.302 2.302L5.864 3.658z" />
-                        </svg>
-                        <span className="ml-2">Experience Thamani</span>
-                      </MagneticButton>
-                    </motion.div>
+            {/* Closing CTA */}
+            <motion.div
+              data-reveal
+              className="mt-[22px]"
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                duration: 0.8,
+                delay: 0.3,
+                ease: [0.22, 1, 0.36, 1],
+              }}
+            >
+              <PlayBadge location="closing" />
+              <a
+                href={`#${IPHONE_SECTION_ID}`}
+                className="mt-3 block text-[13.5px] text-white/75 underline underline-offset-[3px]"
+              >
+                On iPhone? Join the waitlist
+              </a>
+            </motion.div>
           </motion.div>
 
           {/* ── Right: FAQ ── */}
-          <motion.div className="flex flex-1 flex-col" style={{ y: rightY, opacity: rightOpacity }}>
+          <motion.div data-reveal className="order-1 flex flex-1 flex-col md:order-2" style={{ y: rightY, opacity: rightOpacity }}>
             <h6
               className="leading-[1.1] font-medium tracking-[-0.02em] text-white"
               style={{ fontSize: "clamp(1.5rem, 1.2rem + 1.5vw, 2.25rem)" }}
@@ -126,34 +172,44 @@ export function NewsletterSection() {
   );
 }
 
-function FaqAccordion({ q, a }: { q: string; a: string }) {
+function FaqAccordion({ q, a }: { q: string; a: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const id = useId();
   return (
     <>
       <button
         type="button"
+        id={`${id}-q`}
+        aria-expanded={open}
+        aria-controls={`${id}-a`}
         onClick={() => setOpen(!open)}
         className="flex w-full items-center justify-between py-4 text-left"
       >
         <span className="pr-4 text-[0.9rem] font-semibold text-white/85">{q}</span>
         <svg
-          className={`h-4 w-4 shrink-0 text-white/40 transition-transform duration-300 ${open ? "rotate-180" : ""}`}
+          className={`h-4 w-4 shrink-0 text-white/40 transition-transform duration-300 motion-reduce:transition-none ${open ? "rotate-180" : ""}`}
           viewBox="0 0 24 24"
           fill="none"
           stroke="currentColor"
           strokeWidth={2.5}
           strokeLinecap="round"
           strokeLinejoin="round"
+          aria-hidden="true"
         >
           <polyline points="6 9 12 15 18 9" />
         </svg>
       </button>
       <div
-        className="grid transition-[grid-template-rows] duration-300"
+        id={`${id}-a`}
+        role="region"
+        aria-labelledby={`${id}-q`}
+        className="grid transition-[grid-template-rows] duration-300 motion-reduce:transition-none"
         style={{ gridTemplateRows: open ? "1fr" : "0fr" }}
       >
-        <div className="overflow-hidden">
-          <p className="pb-4 text-[0.82rem] leading-relaxed text-white/45">{a}</p>
+        <div className="overflow-hidden" inert={!open || undefined}>
+          <div className="text-[0.82rem] leading-relaxed text-white/45 [&_b]:font-semibold [&_b]:text-white/70 [&>p]:pb-3 [&>p:last-child]:pb-4">
+            {a}
+          </div>
         </div>
       </div>
     </>

@@ -193,3 +193,16 @@ html::-webkit-scrollbar {
   font-weight: 600;
   line-height: 1;
 }
+
+/* Reduce motion: content shows where it ends up, with no fades, slides or
+   floating-button animation. Overrides the inline styles motion sets. */
+@media (prefers-reduced-motion: reduce) {
+  [data-reveal] {
+    opacity: 1 !important;
+    transform: none !important;
+  }
+  .floating-cta {
+    transition: none !important;
+    transform: none !important;
+  }
+}

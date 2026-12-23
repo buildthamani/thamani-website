@@ -2,13 +2,12 @@
 
 import Image from "next/image";
 import { motion } from "motion/react";
+import { PLAY_STORE_URL } from "@/lib/links";
+import { trackPlayTap } from "@/lib/analytics";
 
 const footerLinks = {
   App: [
-    {
-      label: "Download",
-      href: "https://play.google.com/store/apps/details?id=org.bizilabs.app.thamani",
-    },
+    { label: "Download", href: PLAY_STORE_URL },
     { label: "Features", href: "#clarity" },
   ],
   Company: [
@@ -27,7 +26,7 @@ export function FooterSection() {
     <footer
       id="contact"
       data-nav-theme="light"
-      className="relative top-0 z-[6] border-t border-[#ecefec] bg-white md:sticky"
+      className="relative top-0 z-[6] border-t border-[#ecefec] bg-white"
     >
       <div className="mx-auto max-w-7xl px-6 py-16 md:py-20">
         {/* Top row */}
@@ -38,7 +37,7 @@ export function FooterSection() {
               <Image src="/thamani-black.svg" alt="Thamani" width={32} height={32} />
               <span className="text-lg font-bold tracking-tight text-[#0f0f0f]">Thamani</span>
             </div>
-            <p className="max-w-xs text-sm leading-relaxed text-[#727472]">Financial mindfulness .</p>
+            <p className="max-w-xs text-sm leading-relaxed text-[#727472]">Financial mindfulness.</p>
           </div>
 
           {/* Link columns */}
@@ -49,6 +48,7 @@ export function FooterSection() {
                 <motion.a
                   key={link.label}
                   href={link.href}
+                  onClick={link.href === PLAY_STORE_URL ? () => trackPlayTap("footer") : undefined}
                   className="text-sm text-[#0f0f0f] transition-colors duration-200 hover:text-[#0050FF]"
                   whileHover={{ x: 3 }}
                   transition={{ duration: 0.2 }}
