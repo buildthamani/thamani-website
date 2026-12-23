@@ -11,7 +11,7 @@ const ease = [0.22, 1, 0.36, 1] as const;
 const SPENDING_ALT =
   "This month's spending in the Thamani Android app: KES 68,620.00 in total, shown as a ring split by category, with Rent at KES 28,000.00 and Food at KES 18,450.00 listed below. A card over the bottom edge reads: Sending and paying cost you KES 386 this month.";
 
-export function HeroSection() {
+export function HeroSection({ waitlistOn }: { waitlistOn: boolean }) {
   return (
     <section
       data-nav-theme="light"
@@ -65,25 +65,27 @@ export function HeroSection() {
           transition={{ duration: 0.8, delay: 0.3, ease }}
         >
           <PlayBadge location="hero" id="hero-play" />
-          <a
-            href={`#${IPHONE_SECTION_ID}`}
-            className="inline-flex h-9 items-center gap-[5px] rounded-full border border-[#d1d6d2] bg-white px-[11px] text-[13px] font-medium text-[#3c3e3c] md:h-[42px] md:gap-1.5 md:px-4 md:text-[14.5px]"
-          >
-            <svg
-              className="-ml-0.5 h-3.5 w-3.5 shrink-0 md:h-[15px] md:w-[15px]"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth={2}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              aria-hidden="true"
+          {waitlistOn && (
+            <a
+              href={`#${IPHONE_SECTION_ID}`}
+              className="inline-flex h-9 items-center gap-[5px] rounded-full border border-[#d1d6d2] bg-white px-[11px] text-[13px] font-medium text-[#3c3e3c] md:h-[42px] md:gap-1.5 md:px-4 md:text-[14.5px]"
             >
-              <rect x="6" y="2" width="12" height="20" rx="2" />
-              <path d="M11 18h2" />
-            </svg>
-            iPhone? Join the waitlist <span className="text-[#727472]" aria-hidden="true">↓</span>
-          </a>
+              <svg
+                className="-ml-0.5 h-3.5 w-3.5 shrink-0 md:h-[15px] md:w-[15px]"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={2}
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                aria-hidden="true"
+              >
+                <rect x="6" y="2" width="12" height="20" rx="2" />
+                <path d="M11 18h2" />
+              </svg>
+              iPhone? Join the waitlist <span className="text-[#727472]" aria-hidden="true">↓</span>
+            </a>
+          )}
         </motion.div>
 
         {/* First app screen: Spending, with the fees card over its lower edge */}

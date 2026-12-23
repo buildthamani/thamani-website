@@ -5,7 +5,8 @@ import { useId, useRef, useState, type ReactNode } from "react";
 import { PlayBadge } from "@/components/ui/play-badge";
 import { IPHONE_SECTION_ID } from "@/lib/links";
 
-const faqs: { q: string; a: ReactNode }[] = [
+// Questions about the waitlist show only while the form is on (WAITLIST_FORM).
+const allFaqs: { q: string; a: ReactNode; waitlistOnly?: boolean }[] = [
   {
     q: "Is my data safe and private?",
     a: (
@@ -17,6 +18,11 @@ const faqs: { q: string; a: ReactNode }[] = [
   },
   {
     q: "Is Thamani on iPhone?",
+    a: <p>Coming soon.</p>,
+  },
+  {
+    q: "Is Thamani on iPhone?",
+    waitlistOnly: true,
     a: (
       <p>
         Coming soon. Join the waitlist and we&apos;ll email you the link when it&apos;s ready.{" "}
@@ -28,6 +34,7 @@ const faqs: { q: string; a: ReactNode }[] = [
   },
   {
     q: "How will it work on iPhone?",
+    waitlistOnly: true,
     a: (
       <p>
         iPhone apps can&apos;t read your SMS, so you&apos;ll set up a Shortcut that passes your M-PESA messages to
@@ -85,7 +92,11 @@ const faqs: { q: string; a: ReactNode }[] = [
   },
 ];
 
-export function NewsletterSection() {
+export function NewsletterSection({ waitlistOn }: { waitlistOn: boolean }) {
+  // With the form on, the waitlist answer replaces the plain "Coming soon." one.
+  const faqs = allFaqs.filter((f) =>
+    waitlistOn ? !(f.q === "Is Thamani on iPhone?" && !f.waitlistOnly) : !f.waitlistOnly,
+  );
   const sectionRef = useRef<HTMLElement>(null);
 
   const { scrollYProgress } = useScroll({
@@ -140,12 +151,14 @@ export function NewsletterSection() {
               }}
             >
               <PlayBadge location="closing" />
-              <a
-                href={`#${IPHONE_SECTION_ID}`}
-                className="mt-3 block text-[13.5px] text-white/75 underline underline-offset-[3px]"
-              >
-                On iPhone? Join the waitlist
-              </a>
+              {waitlistOn && (
+                <a
+                  href={`#${IPHONE_SECTION_ID}`}
+                  className="mt-3 block text-[13.5px] text-white/75 underline underline-offset-[3px]"
+                >
+                  On iPhone? Join the waitlist
+                </a>
+              )}
             </motion.div>
           </motion.div>
 

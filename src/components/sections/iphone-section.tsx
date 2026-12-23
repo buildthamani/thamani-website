@@ -5,7 +5,7 @@ import { WaitlistForm } from "@/components/sections/waitlist-form";
 import { IPHONE_SECTION_ID, PLAY_STORE_URL } from "@/lib/links";
 import { trackPlayTap } from "@/lib/analytics";
 
-export function IphoneSection({ formOn }: { formOn: boolean }) {
+export function IphoneSection() {
   return (
     <section
       id={IPHONE_SECTION_ID}
@@ -40,7 +40,7 @@ export function IphoneSection({ formOn }: { formOn: boolean }) {
           </div>
         </Reveal>
         <Reveal className="mt-[22px] md:mt-0">
-          {formOn && <WaitlistForm />}
+          <WaitlistForm />
           <a
             href={PLAY_STORE_URL}
             target="_blank"

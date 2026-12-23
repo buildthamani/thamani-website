@@ -15,7 +15,8 @@ import { StackPinner } from "@/components/layout/stack-pinner";
 import { getWaitlistMode } from "@/lib/waitlist/mode";
 
 export default function Home() {
-  // WAITLIST_FORM switch: see src/lib/waitlist/mode.ts
+  // WAITLIST_FORM switch (src/lib/waitlist/mode.ts). Off hides everything that
+  // leads to the waitlist; #iphone then has no target and the page opens at the top.
   const waitlistOn = getWaitlistMode() !== "off";
 
   return (
@@ -25,14 +26,14 @@ export default function Home() {
       <ScrollIndicator />
       <FloatingCTA />
       <StackPinner />
-      <HeroSection />
+      <HeroSection waitlistOn={waitlistOn} />
       <ClaritySection />
       <ValueSection />
       <FreedomSection />
       <PrivacySection />
-      <IphoneSection formOn={waitlistOn} />
+      {waitlistOn && <IphoneSection />}
       <FreeDaysSection />
-      <NewsletterSection />
+      <NewsletterSection waitlistOn={waitlistOn} />
       <FooterSection />
     </main>
   );

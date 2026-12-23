@@ -117,7 +117,7 @@ export function FreedomSection() {
           </motion.div>
 
           {/* ── Right: Title + Description + Testimonial marquee ── */}
-          <div className="flex flex-1 flex-col overflow-hidden">
+          <div className="flex min-w-0 flex-1 flex-col md:overflow-hidden">
             <motion.h6
               data-reveal
               className="leading-[1.1] font-semibold tracking-[-0.02em] text-white"
@@ -149,7 +149,8 @@ export function FreedomSection() {
                 From people using Thamani on Android
               </p>
             </motion.div>
-            <motion.div data-reveal className="mt-8 flex flex-col gap-3 md:mt-10" style={{ y: marqueeY, opacity: marqueeOpacity }}>
+            {/* On phone the rows run to both screen edges, past the section padding. */}
+            <motion.div data-reveal className="-mx-6 mt-8 flex flex-col gap-3 md:mx-0 md:mt-10" style={{ y: marqueeY, opacity: marqueeOpacity }}>
               <MarqueeRow testimonials={testimonialsRow1} />
               <MarqueeRow testimonials={testimonialsRow2} reverse />
             </motion.div>
