@@ -1,3 +1,5 @@
+import type { WaitlistMode } from "./mode.ts";
+
 // Where waitlist emails are kept.
 //
 // STAND-IN ONLY. The list lives in this server's memory and is lost on every
@@ -27,20 +29,16 @@ export class MemoryWaitlistStore implements WaitlistStore {
 
 export class WaitlistStoreUnavailableError extends Error {
   constructor() {
-    super("No waitlist store is set up for this environment");
+    super("The waitlist is switched off");
     this.name = "WaitlistStoreUnavailableError";
   }
 }
 
 const globalForStore = globalThis as unknown as { __thamaniWaitlist?: WaitlistStore };
 
-/**
- * The stand-in is never used on the live site: there it would tell people
- * they had joined while keeping nothing. Production gets an error, which the
- * form shows as "We couldn't add you just now".
- */
-export function getWaitlistStore(env: Record<string, string | undefined> = process.env): WaitlistStore {
-  if (env.VERCEL_ENV === "production") throw new WaitlistStoreUnavailableError();
+/** The store for the current switch setting (see mode.ts). "off" saves nothing. */
+export function getWaitlistStore(mode: WaitlistMode): WaitlistStore {
+  if (mode !== "stand-in") throw new WaitlistStoreUnavailableError();
   globalForStore.__thamaniWaitlist ??= new MemoryWaitlistStore();
   return globalForStore.__thamaniWaitlist;
 }

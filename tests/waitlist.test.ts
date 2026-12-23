@@ -4,6 +4,7 @@ import { isValidEmail, normalizeEmail, suggestEmail } from "../src/lib/waitlist/
 import { RateLimiter } from "../src/lib/waitlist/rate-limit.ts";
 import { MemoryWaitlistStore, getWaitlistStore, WaitlistStoreUnavailableError } from "../src/lib/waitlist/store.ts";
 import { createWaitlistHandler } from "../src/lib/waitlist/handler.ts";
+import { getWaitlistMode } from "../src/lib/waitlist/mode.ts";
 
 test("valid and mistyped emails", () => {
   assert.equal(isValidEmail("wanjiru@gmail.com"), true);
@@ -37,9 +38,18 @@ test("rate limiter allows max uses per window", () => {
   assert.equal(limiter.consume("a", 1011), true);
 });
 
-test("stand-in store is refused on production", () => {
-  assert.throws(() => getWaitlistStore({ VERCEL_ENV: "production" }), WaitlistStoreUnavailableError);
-  assert.ok(getWaitlistStore({ VERCEL_ENV: "preview" }));
+test("the WAITLIST_FORM switch defaults to off on the live site only", () => {
+  assert.equal(getWaitlistMode({ VERCEL_ENV: "production" }), "off");
+  assert.equal(getWaitlistMode({ VERCEL_ENV: "preview" }), "stand-in");
+  assert.equal(getWaitlistMode({}), "stand-in");
+  assert.equal(getWaitlistMode({ VERCEL_ENV: "production", WAITLIST_FORM: "stand-in" }), "stand-in");
+  assert.equal(getWaitlistMode({ VERCEL_ENV: "preview", WAITLIST_FORM: " OFF " }), "off");
+  assert.equal(getWaitlistMode({ VERCEL_ENV: "production", WAITLIST_FORM: "yes" }), "off");
+});
+
+test("switched off, the store saves nothing", () => {
+  assert.throws(() => getWaitlistStore("off"), WaitlistStoreUnavailableError);
+  assert.ok(getWaitlistStore("stand-in"));
 });
 
 function post(body: unknown, ip = "1.1.1.1") {

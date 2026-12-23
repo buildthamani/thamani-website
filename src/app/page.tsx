@@ -12,8 +12,12 @@ import { CustomCursor } from "@/components/layout/custom-cursor";
 import { ScrollIndicator } from "@/components/layout/scroll-indicator";
 import { FloatingCTA } from "@/components/ui/floating-cta";
 import { StackPinner } from "@/components/layout/stack-pinner";
+import { getWaitlistMode } from "@/lib/waitlist/mode";
 
 export default function Home() {
+  // WAITLIST_FORM switch: see src/lib/waitlist/mode.ts
+  const waitlistOn = getWaitlistMode() !== "off";
+
   return (
     <main>
       <PersistentNav />
@@ -26,7 +30,7 @@ export default function Home() {
       <ValueSection />
       <FreedomSection />
       <PrivacySection />
-      <IphoneSection />
+      <IphoneSection formOn={waitlistOn} />
       <FreeDaysSection />
       <NewsletterSection />
       <FooterSection />
