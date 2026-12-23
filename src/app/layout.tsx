@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { Analytics } from "@vercel/analytics/next";
 import { Toaster } from "sonner";
 import { SmoothScrollProvider } from "@/components/layout/smooth-scroll-provider";
+import { SiteAnalytics } from "@/components/layout/site-analytics";
 import "./globals.css";
 
 const geistSans = localFont({
@@ -34,7 +34,7 @@ export default function RootLayout({
     <html lang="en">
       <body className={`${geistSans.variable} antialiased`}>
         <SmoothScrollProvider>{children}</SmoothScrollProvider>
-        <Analytics />
+        <SiteAnalytics />
         <Toaster />
       </body>
     </html>

@@ -1,11 +1,8 @@
+import { after } from "next/server";
+import { getBackend } from "@/lib/waitlist/backend";
 import { createWaitlistHandler } from "@/lib/waitlist/handler";
-import { getWaitlistMode } from "@/lib/waitlist/mode";
-import { RateLimiter } from "@/lib/waitlist/rate-limit";
-import { getWaitlistStore } from "@/lib/waitlist/store";
 
 export const dynamic = "force-dynamic";
 
-// 5 tries per caller every 10 minutes.
-const limiter = new RateLimiter(5, 10 * 60 * 1000);
-
-export const POST = createWaitlistHandler({ getStore: () => getWaitlistStore(getWaitlistMode()), limiter });
+// The welcome email goes out after the response, so joining stays quick.
+export const POST = createWaitlistHandler({ getBackend: () => getBackend(), defer: (task) => after(task) });

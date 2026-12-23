@@ -1,7 +1,6 @@
-// A small sliding-window limit per caller. In memory, so each server instance
-// counts on its own: enough to slow a script down, not a hard guarantee. The
-// Supabase setup in the recommendation has a shared counter
-// (public.consume_rate_limit) that can replace this.
+// The stand-in's sliding-window limit per caller. In memory, so each server
+// instance counts on its own. The real list uses the shared counter in
+// Supabase, public.consume_rate_limit (see backend.ts).
 
 export class RateLimiter {
   private readonly hits = new Map<string, number[]>();

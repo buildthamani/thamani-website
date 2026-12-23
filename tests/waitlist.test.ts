@@ -2,7 +2,8 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { isValidEmail, normalizeEmail, suggestEmail } from "../src/lib/waitlist/email.ts";
 import { RateLimiter } from "../src/lib/waitlist/rate-limit.ts";
-import { MemoryWaitlistStore, getWaitlistStore, WaitlistStoreUnavailableError } from "../src/lib/waitlist/store.ts";
+import { MemoryWaitlistStore, WaitlistStoreUnavailableError } from "../src/lib/waitlist/store.ts";
+import { getBackend, type Backend } from "../src/lib/waitlist/backend.ts";
 import { createWaitlistHandler } from "../src/lib/waitlist/handler.ts";
 import { getWaitlistMode } from "../src/lib/waitlist/mode.ts";
 
@@ -47,9 +48,16 @@ test("the WAITLIST_FORM switch defaults to off on the live site only", () => {
   assert.equal(getWaitlistMode({ VERCEL_ENV: "production", WAITLIST_FORM: "yes" }), "off");
 });
 
-test("switched off, the store saves nothing", () => {
-  assert.throws(() => getWaitlistStore("off"), WaitlistStoreUnavailableError);
-  assert.ok(getWaitlistStore("stand-in"));
+test("supabase mode is used only off previews", () => {
+  assert.equal(getWaitlistMode({ VERCEL_ENV: "production", WAITLIST_FORM: "supabase" }), "supabase");
+  assert.equal(getWaitlistMode({ VERCEL_ENV: "preview", WAITLIST_FORM: "supabase" }), "stand-in");
+});
+
+test("switched off, nothing is saved; supabase mode without settings refuses", () => {
+  assert.throws(() => getBackend({ VERCEL_ENV: "production" }), WaitlistStoreUnavailableError);
+  assert.throws(() => getBackend({ VERCEL_ENV: "production", WAITLIST_FORM: "supabase" }), /settings missing/);
+  const standIn = getBackend({ VERCEL_ENV: "preview" });
+  assert.equal(standIn.welcome, undefined, "the stand-in sends no email");
 });
 
 function post(body: unknown, ip = "1.1.1.1") {
@@ -60,9 +68,13 @@ function post(body: unknown, ip = "1.1.1.1") {
   });
 }
 
+function backend(store = new MemoryWaitlistStore(), limiter = new RateLimiter(100, 60_000)): Backend {
+  return { store, limiter };
+}
+
 test("handler saves once, then reports already on the list", async () => {
-  const store = new MemoryWaitlistStore();
-  const handler = createWaitlistHandler({ getStore: () => store, limiter: new RateLimiter(100, 60_000) });
+  const b = backend();
+  const handler = createWaitlistHandler({ getBackend: () => b });
 
   const first = await handler(post({ email: "Wanjiru@Gmail.com", company: "" }));
   assert.equal(first.status, 201);
@@ -73,33 +85,56 @@ test("handler saves once, then reports already on the list", async () => {
   assert.deepEqual(await again.json(), { status: "already" });
 });
 
+test("handler sends the welcome only for a new signup, after responding", async () => {
+  const welcomed: { id: number; email: string }[] = [];
+  const deferred: (() => Promise<void>)[] = [];
+  const b: Backend = { ...backend(), welcome: async (s) => void welcomed.push(s) };
+  const handler = createWaitlistHandler({ getBackend: () => b, defer: (task) => void deferred.push(task) });
+
+  assert.equal((await handler(post({ email: "Wanjiru@Gmail.com" }))).status, 201);
+  assert.equal((await handler(post({ email: "wanjiru@gmail.com" }))).status, 200);
+  assert.equal(welcomed.length, 0, "nothing is sent before the response");
+  await Promise.all(deferred.map((t) => t()));
+  assert.deepEqual(welcomed, [{ id: 1, email: "wanjiru@gmail.com" }]);
+});
+
+test("a failed welcome send does not fail the join", async () => {
+  const deferred: (() => Promise<void>)[] = [];
+  const b: Backend = {
+    ...backend(),
+    welcome: async () => {
+      throw new Error("Resend send failed (500)");
+    },
+  };
+  const handler = createWaitlistHandler({ getBackend: () => b, defer: (task) => void deferred.push(task) });
+  assert.equal((await handler(post({ email: "a@gmail.com" }))).status, 201);
+  await Promise.all(deferred.map((t) => t()));
+});
+
 test("handler rejects bad input and keeps nothing from bots", async () => {
   const store = new MemoryWaitlistStore();
-  const handler = createWaitlistHandler({ getStore: () => store, limiter: new RateLimiter(100, 60_000) });
+  const handler = createWaitlistHandler({ getBackend: () => backend(store) });
 
   const bad = await handler(post({ email: "wanjiru@gmail" }));
   assert.equal(bad.status, 400);
 
   const bot = await handler(post({ email: "bot@gmail.com", company: "Acme" }));
   assert.equal(bot.status, 201);
-  assert.equal(await store.add("bot@gmail.com"), "added", "the honeypot email must not have been stored");
+  assert.equal((await store.add("bot@gmail.com")).result, "added", "the honeypot email must not have been stored");
 });
 
 test("handler rate limits per caller", async () => {
-  const handler = createWaitlistHandler({
-    getStore: () => new MemoryWaitlistStore(),
-    limiter: new RateLimiter(1, 60_000),
-  });
+  const b = backend(new MemoryWaitlistStore(), new RateLimiter(1, 60_000));
+  const handler = createWaitlistHandler({ getBackend: () => b });
   assert.equal((await handler(post({ email: "a@gmail.com" }, "9.9.9.9"))).status, 201);
   assert.equal((await handler(post({ email: "b@gmail.com" }, "9.9.9.9"))).status, 429);
 });
 
 test("handler reports failure without leaking the address", async () => {
   const handler = createWaitlistHandler({
-    getStore: () => {
+    getBackend: () => {
       throw new WaitlistStoreUnavailableError();
     },
-    limiter: new RateLimiter(100, 60_000),
   });
   const res = await handler(post({ email: "wanjiru@gmail.com" }));
   assert.equal(res.status, 503);

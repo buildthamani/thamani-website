@@ -1,21 +1,21 @@
 // The waitlist API, kept free of Next.js imports so it can be tested with
 // `node --test`. Nothing here logs or returns an email address.
 
+import type { Backend } from "./backend.ts";
 import { isValidEmail, normalizeEmail } from "./email.ts";
-import { RateLimiter } from "./rate-limit.ts";
-import type { WaitlistStore } from "./store.ts";
 
 export type WaitlistStatus = "joined" | "already" | "invalid" | "rate_limited" | "error";
 
 export interface HandlerDeps {
-  getStore: () => WaitlistStore;
-  limiter: RateLimiter;
+  getBackend: () => Backend;
+  /** Runs work after the response is sent (Next's `after`). Defaults to fire-and-forget. */
+  defer?: (task: () => Promise<void>) => void;
 }
 
 const json = (status: WaitlistStatus, code: number) =>
   Response.json({ status }, { status: code, headers: { "Cache-Control": "no-store" } });
 
-function callerKey(request: Request): string {
+export function callerAddress(request: Request): string {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   return forwarded || request.headers.get("x-real-ip") || "unknown";
 }
@@ -40,7 +40,7 @@ async function readBody(request: Request): Promise<{ email: string; honeypot: st
   }
 }
 
-export function createWaitlistHandler({ getStore, limiter }: HandlerDeps) {
+export function createWaitlistHandler({ getBackend, defer = (task) => void task() }: HandlerDeps) {
   return async function POST(request: Request): Promise<Response> {
     const response = await handle(request);
     // A plain form post (before the page's script has loaded) goes back to the
@@ -51,19 +51,28 @@ export function createWaitlistHandler({ getStore, limiter }: HandlerDeps) {
   };
 
   async function handle(request: Request): Promise<Response> {
-    if (!limiter.consume(callerKey(request))) return json("rate_limited", 429);
-
-    const body = await readBody(request);
-    if (!body) return json("invalid", 400);
-
-    // Bots fill the hidden field. Answer as if it worked and keep nothing.
-    if (body.honeypot.trim() !== "") return json("joined", 201);
-
-    if (!isValidEmail(body.email)) return json("invalid", 400);
-
     try {
-      const result = await getStore().add(normalizeEmail(body.email));
-      return result === "added" ? json("joined", 201) : json("already", 200);
+      const backend = getBackend();
+      if (!(await backend.limiter.consume(callerAddress(request)))) return json("rate_limited", 429);
+
+      const body = await readBody(request);
+      if (!body) return json("invalid", 400);
+
+      // Bots fill the hidden field. Answer as if it worked and keep nothing.
+      if (body.honeypot.trim() !== "") return json("joined", 201);
+
+      if (!isValidEmail(body.email)) return json("invalid", 400);
+
+      const email = normalizeEmail(body.email);
+      const saved = await backend.store.add(email);
+      if (saved.result === "exists") return json("already", 200);
+
+      const { welcome } = backend;
+      if (welcome) {
+        // A failed send is retried by the daily job (welcome_sent_at stays empty).
+        defer(() => welcome({ id: saved.id, email }).catch(() => {}));
+      }
+      return json("joined", 201);
     } catch {
       // Deliberately not logging the error: it could carry the address.
       return json("error", 503);
