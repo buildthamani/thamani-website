@@ -95,7 +95,44 @@ test("handler sends the welcome only for a new signup, after responding", async 
   assert.equal((await handler(post({ email: "wanjiru@gmail.com" }))).status, 200);
   assert.equal(welcomed.length, 0, "nothing is sent before the response");
   await Promise.all(deferred.map((t) => t()));
-  assert.deepEqual(welcomed, [{ id: 1, email: "wanjiru@gmail.com" }]);
+  assert.deepEqual(welcomed, [{ id: 1, email: "wanjiru@gmail.com", round: 0 }]);
+});
+
+test("rejoining after unsubscribing resubscribes, sends the welcome again and looks like a new join", async () => {
+  const welcomed: { id: number; email: string; round?: number }[] = [];
+  const deferred: (() => Promise<void>)[] = [];
+  const store = new MemoryWaitlistStore();
+  const b: Backend = { ...backend(store), welcome: async (s) => void welcomed.push(s) };
+  const handler = createWaitlistHandler({ getBackend: () => b, defer: (task) => void deferred.push(task) });
+
+  const first = await handler(post({ email: "wanjiru@gmail.com" }));
+  assert.equal(first.status, 201);
+  await store.unsubscribe(1);
+
+  const back = await handler(post({ email: "Wanjiru@gmail.com" }));
+  assert.equal(back.status, 201, "same response as a new signup");
+  assert.deepEqual(await back.json(), { status: "joined" });
+  await Promise.all(deferred.map((t) => t()));
+  assert.deepEqual(welcomed, [
+    { id: 1, email: "wanjiru@gmail.com", round: 0 },
+    { id: 1, email: "wanjiru@gmail.com", round: 1 },
+  ]);
+  deferred.length = 0;
+
+  // Subscribed again, so a third try is "already on the list" and sends nothing.
+  const third = await handler(post({ email: "wanjiru@gmail.com" }));
+  assert.equal(third.status, 200);
+  assert.deepEqual(await third.json(), { status: "already" });
+  assert.equal(deferred.length, 0, "no welcome queued");
+});
+
+test("rejoining still counts against the join rate limit", async () => {
+  const store = new MemoryWaitlistStore();
+  const b = backend(store, new RateLimiter(1, 60_000));
+  const handler = createWaitlistHandler({ getBackend: () => b });
+  assert.equal((await handler(post({ email: "wanjiru@gmail.com" }))).status, 201);
+  await store.unsubscribe(1);
+  assert.equal((await handler(post({ email: "wanjiru@gmail.com" }))).status, 429);
 });
 
 test("a failed welcome send does not fail the join", async () => {

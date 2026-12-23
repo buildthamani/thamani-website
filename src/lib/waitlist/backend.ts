@@ -65,7 +65,13 @@ export async function sendWaitlistEmail(
 ): Promise<void> {
   const token = createUnsubscribeToken(signup.id, sending.config.secret);
   const rendered = renderEmail(content, sending.config.siteUrl, token);
-  await sending.mailer.send({ to: signup.email, ...rendered, idempotencyKey: `waitlist-${kind}-${signup.id}` });
+  // A rejoin after unsubscribing gets a new key, so Resend doesn't drop the new welcome as a repeat.
+  const round = kind === "welcome" && signup.round ? `-${signup.round}` : "";
+  await sending.mailer.send({
+    to: signup.email,
+    ...rendered,
+    idempotencyKey: `waitlist-${kind}-${signup.id}${round}`,
+  });
   await sending.store.markSent(signup.id, COLUMN[kind]);
 }
 

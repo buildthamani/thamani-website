@@ -11,25 +11,24 @@ export const metadata: Metadata = {
   robots: { index: false, follow: false },
 };
 
-// Words for this page are not in Copy whisperer's draft yet; these are
-// plain placeholders for Copy whisperer to replace.
+// Words from Copy whisperer (24 Dec), pending Eric's OK.
 const WORDS = {
   ask: {
-    title: "Unsubscribe from Thamani iPhone emails",
-    body: "You will stop getting emails about Thamani on iPhone.",
+    title: "Unsubscribe from the iPhone waitlist?",
+    body: "We'll take you off the list and stop emailing you. This means you won't get the link when Thamani is ready for iPhone.",
     button: "Unsubscribe",
   },
   done: {
-    title: "You are unsubscribed",
-    body: "We will not email you about Thamani on iPhone again.",
+    title: "You're unsubscribed",
+    body: "You won't get any more emails from the iPhone waitlist. When Thamani is ready for iPhone, you can still find it on thamani.app.",
   },
   invalid: {
-    title: "This link does not work",
-    body: "If you keep getting emails you do not want, reply to one of them and we will take you off the list.",
+    title: "This link isn't working",
+    body: "Part of the link may be missing. Open the email again and tap Unsubscribe at the bottom. If it still doesn't work, reply to that email and we'll take you off the list.",
   },
   error: {
-    title: "We could not unsubscribe you just now",
-    body: "Please try the link in the email again in a few minutes.",
+    title: "We couldn't unsubscribe you just now",
+    body: "Wait a few minutes, then open the email and tap Unsubscribe again. If it still doesn't work, reply to that email and we'll take you off the list.",
   },
 };
 

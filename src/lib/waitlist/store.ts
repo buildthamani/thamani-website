@@ -4,15 +4,26 @@
 // Emails are private: never log them, never return the list from any route,
 // never send them to analytics, never put them in an error message.
 
-export type AddResult = { result: "added"; id: number } | { result: "exists" };
+/**
+ * "added" covers a new signup and someone who had unsubscribed and joins
+ * again (resubscribed). Both get the welcome email and the normal joined
+ * message, so the response never shows that an address had unsubscribed.
+ */
+export type AddResult = { result: "added"; id: number; round: number } | { result: "exists" };
 
 export interface Signup {
   id: number;
   email: string;
+  /** Times the person rejoined after unsubscribing (0 for most). */
+  round?: number;
 }
 
 export interface WaitlistStore {
-  /** Saves a normalized email; "exists" if it is already on the list (on conflict do nothing). */
+  /**
+   * Saves a normalized email (on conflict do nothing). If the address had
+   * unsubscribed, resubscribes it. "exists" only if it is already on the
+   * list and subscribed.
+   */
   add(email: string): Promise<AddResult>;
   /** Sets unsubscribed_at if it isn't set yet. */
   unsubscribe(id: number): Promise<void>;
@@ -30,17 +41,25 @@ export interface WaitlistSendingStore extends WaitlistStore {
 }
 
 export class MemoryWaitlistStore implements WaitlistStore {
-  private readonly emails = new Map<string, number>();
+  private readonly rows = new Map<string, { id: number; unsubscribed: boolean; round: number }>();
   private nextId = 1;
 
   async add(email: string): Promise<AddResult> {
-    if (this.emails.has(email)) return { result: "exists" };
-    const id = this.nextId++;
-    this.emails.set(email, id);
-    return { result: "added", id };
+    const row = this.rows.get(email);
+    if (!row) {
+      const id = this.nextId++;
+      this.rows.set(email, { id, unsubscribed: false, round: 0 });
+      return { result: "added", id, round: 0 };
+    }
+    if (!row.unsubscribed) return { result: "exists" };
+    row.unsubscribed = false;
+    row.round++;
+    return { result: "added", id: row.id, round: row.round };
   }
 
-  async unsubscribe(): Promise<void> {}
+  async unsubscribe(id: number): Promise<void> {
+    for (const row of this.rows.values()) if (row.id === id) row.unsubscribed = true;
+  }
 }
 
 export class WaitlistStoreUnavailableError extends Error {

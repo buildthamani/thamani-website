@@ -6,8 +6,11 @@
 -- approved, so the history stays in one place.
 --
 -- One row per address. Emails are stored lower-cased and trimmed, and the
--- unique constraint lets the site insert with `on conflict (email) do nothing`,
--- so joining twice never adds a row or changes joined_at.
+-- unique constraint lets public.waitlist_join insert with
+-- `on conflict (email) do nothing`, so joining twice never adds a row or
+-- changes joined_at. Someone who unsubscribed and joins again is
+-- resubscribed: unsubscribed_at and welcome_sent_at are cleared, so the
+-- welcome email goes out again.
 --
 -- Backend-only, like edge_rate_limits: RLS on and every grant revoked from
 -- anon and authenticated, so no client can read or write it. Only the
@@ -28,6 +31,9 @@ create table if not exists public.waitlist_signups (
   welcome_sent_at  timestamptz,
   setup_sent_at    timestamptz,
   ready_sent_at    timestamptz,
+  -- Goes up by one each time someone rejoins after unsubscribing, so the
+  -- new welcome email isn't dropped as a repeat of the first one.
+  welcome_round    integer not null default 0,
   constraint waitlist_signups_email_key unique (email)
 );
 
@@ -46,3 +52,44 @@ revoke all on sequence public.waitlist_signups_id_seq from anon, authenticated;
 
 grant select, insert, update on public.waitlist_signups to service_role;
 grant usage on sequence public.waitlist_signups_id_seq to service_role;
+
+-- Joining, in one statement-safe step. The site calls this through the REST
+-- API with the email in the request body, so the address never appears in a
+-- URL (and so never in request logs). Returns one row:
+--   ('added',    id, 0)      a new signup
+--   ('rejoined', id, round)  was unsubscribed; now subscribed again
+--   ('exists',   null, null) already on the list and subscribed
+create or replace function public.waitlist_join(p_email text)
+returns table (outcome text, signup_id bigint, round integer)
+language plpgsql
+set search_path = ''
+as $$
+#variable_conflict use_column
+begin
+  return query
+    insert into public.waitlist_signups as w (email)
+    values (p_email)
+    on conflict (email) do nothing
+    returning 'added'::text, w.id, w.welcome_round;
+  if found then
+    return;
+  end if;
+
+  return query
+    update public.waitlist_signups as w
+       set unsubscribed_at = null,
+           welcome_sent_at = null,
+           welcome_round   = w.welcome_round + 1
+     where w.email = p_email
+       and w.unsubscribed_at is not null
+    returning 'rejoined'::text, w.id, w.welcome_round;
+  if found then
+    return;
+  end if;
+
+  return query select 'exists'::text, null::bigint, null::integer;
+end;
+$$;
+
+revoke all on function public.waitlist_join(text) from public, anon, authenticated;
+grant execute on function public.waitlist_join(text) to service_role;

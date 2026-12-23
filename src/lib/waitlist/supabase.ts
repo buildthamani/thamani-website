@@ -43,14 +43,20 @@ export class SupabaseWaitlistStore implements WaitlistSendingStore {
   }
 
   async add(email: string): Promise<AddResult> {
-    // insert ... on conflict (email) do nothing, returning id
-    const res = await this.request("insert", "waitlist_signups?on_conflict=email&select=id", {
+    // public.waitlist_join: insert ... on conflict (email) do nothing, or
+    // resubscribe someone who had unsubscribed. The email goes in the body,
+    // never in the URL.
+    const res = await this.request("join", "rpc/waitlist_join", {
       method: "POST",
-      headers: this.headers({ Prefer: "resolution=ignore-duplicates,return=representation" }),
-      body: JSON.stringify({ email }),
+      headers: this.headers(),
+      body: JSON.stringify({ p_email: email }),
     });
-    const rows = (await res.json()) as { id: number }[];
-    return rows.length > 0 ? { result: "added", id: rows[0].id } : { result: "exists" };
+    const rows = (await res.json()) as { outcome: string; signup_id: number | null; round: number | null }[];
+    const row = rows[0];
+    if (row && (row.outcome === "added" || row.outcome === "rejoined") && row.signup_id !== null) {
+      return { result: "added", id: row.signup_id, round: row.round ?? 0 };
+    }
+    return { result: "exists" };
   }
 
   async unsubscribe(id: number): Promise<void> {
@@ -70,7 +76,7 @@ export class SupabaseWaitlistStore implements WaitlistSendingStore {
   }
 
   private async select(operation: string, filters: string[], limit: number): Promise<Signup[]> {
-    const query = ["select=id,email", "unsubscribed_at=is.null", ...filters, "order=joined_at.asc", `limit=${limit}`];
+    const query = ["select=id,email,round:welcome_round", "unsubscribed_at=is.null", ...filters, "order=joined_at.asc", `limit=${limit}`];
     const res = await this.request(operation, `waitlist_signups?${query.join("&")}`, {
       method: "GET",
       headers: this.headers(),

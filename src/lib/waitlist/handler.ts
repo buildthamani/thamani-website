@@ -70,7 +70,7 @@ export function createWaitlistHandler({ getBackend, defer = (task) => void task(
       const { welcome } = backend;
       if (welcome) {
         // A failed send is retried by the daily job (welcome_sent_at stays empty).
-        defer(() => welcome({ id: saved.id, email }).catch(() => {}));
+        defer(() => welcome({ id: saved.id, email, round: saved.round }).catch(() => {}));
       }
       return json("joined", 201);
     } catch {

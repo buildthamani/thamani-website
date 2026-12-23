@@ -45,19 +45,26 @@ test("config: names what is missing, never values; refuses placeholders", () => 
   assert.equal(c.dailySendCap, 80);
 });
 
-test("supabase store inserts with on conflict do nothing", async () => {
-  let rows: { id: number }[] = [{ id: 7 }];
-  const { impl, calls } = fakeFetch(() => Response.json(rows, { status: 201 }));
+test("supabase store joins through waitlist_join, with the email only in the body", async () => {
+  let rows: { outcome: string; signup_id: number | null; round: number | null }[] = [
+    { outcome: "added", signup_id: 7, round: 0 },
+  ];
+  const { impl, calls } = fakeFetch(() => Response.json(rows));
   const store = new SupabaseWaitlistStore("https://x.supabase.co", "k", impl);
 
-  assert.deepEqual(await store.add("a@gmail.com"), { result: "added", id: 7 });
-  const insert = calls[0];
-  assert.equal(insert.url, "https://x.supabase.co/rest/v1/waitlist_signups?on_conflict=email&select=id");
-  assert.equal(insert.init.method, "POST");
-  assert.match(String((insert.init.headers as Record<string, string>).Prefer), /resolution=ignore-duplicates/);
-  assert.equal(insert.init.body, JSON.stringify({ email: "a@gmail.com" }));
+  assert.deepEqual(await store.add("a@gmail.com"), { result: "added", id: 7, round: 0 });
+  const join = calls[0];
+  assert.equal(join.url, "https://x.supabase.co/rest/v1/rpc/waitlist_join");
+  assert.equal(join.init.method, "POST");
+  assert.equal(join.init.body, JSON.stringify({ p_email: "a@gmail.com" }));
+  assert.ok(!join.url.includes("gmail"), "the address never goes in the URL");
 
-  rows = [];
+  // Had unsubscribed: resubscribed, and reported the same as a new signup.
+  rows = [{ outcome: "rejoined", signup_id: 7, round: 1 }];
+  assert.deepEqual(await store.add("a@gmail.com"), { result: "added", id: 7, round: 1 });
+
+  // Still subscribed.
+  rows = [{ outcome: "exists", signup_id: null, round: null }];
   assert.deepEqual(await store.add("a@gmail.com"), { result: "exists" });
 });
 
@@ -68,6 +75,7 @@ test("supabase store: due queries always skip unsubscribed people", async () => 
   await store.dueSetup(new Date("2026-12-20T00:00:00Z"), 10);
   await store.dueReady(10);
   for (const c of calls) assert.match(c.url, /unsubscribed_at=is\.null/);
+  assert.match(calls[0].url, /select=id,email,round:welcome_round/);
   assert.match(calls[1].url, /welcome_sent_at=not\.is\.null&setup_sent_at=is\.null/);
 });
 
@@ -180,6 +188,14 @@ test("daily job retries welcomes, and sends email 2 only when switched on", asyn
   assert.equal(off.setup.sent, 0);
   assert.deepEqual(store.marked, ["welcome_sent_at:1"]);
   assert.equal(sent[0].idempotencyKey, "waitlist-welcome-1");
+
+  // Someone who rejoined after unsubscribing gets a new key, so Resend doesn't drop it as a repeat.
+  const rejoined = new FakeStore();
+  rejoined.welcome = [{ id: 1, email: "a@gmail.com", round: 1 }];
+  await runDailyJob(sendingWith(rejoined, mailer), noSleep);
+  assert.equal(sent.at(-1)?.idempotencyKey, "waitlist-welcome-1-1");
+  assert.deepEqual(rejoined.marked, ["welcome_sent_at:1"]);
+  sent.length = 0;
 
   const store2 = new FakeStore();
   store2.setup = [{ id: 2, email: "b@gmail.com" }];
