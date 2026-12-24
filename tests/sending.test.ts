@@ -218,6 +218,32 @@ test("email 3 has its PS after the sign-off and before the unsubscribe link, wit
   );
 });
 
+test("email 2 opens with draft 20's first paragraph and has the set-up-once paragraph in place", () => {
+  const r = renderEmail(setupEmail, "https://www.thamani.app", "1.x");
+  const first =
+    "Thamani works from your M-PESA messages. An iPhone does not give any app access to your SMS, so you will make the connection yourself using a Shortcut, which is a small automation in Apple's Shortcuts app.";
+  assert.ok(r.text.startsWith(`Hi,\n\n${first}\n\n`), "text");
+  assert.ok(r.html.includes(`<p style="margin:0 0 16px">Hi,</p>\n<p style="margin:0 0 16px">${first}</p>`), "html");
+  for (const old of ["On Android", "once you allow it", "that access"]) {
+    assert.equal(r.text.includes(old), false, `text drops "${old}"`);
+    assert.equal(r.html.includes(old), false, `html drops "${old}"`);
+  }
+
+  // The set-up-once paragraph sits between "One thing to know..." and "You do not need to set up anything yet...".
+  const before =
+    "One thing to know before you start is that your record begins on the day you set it up. The first version cannot bring in your earlier messages, so if you join in the middle of a month, you will only see the part that comes after.";
+  const once =
+    "You only need to set up the Shortcut once. If you change phones or reinstall Thamani, you will need to set it up again.";
+  const after = "You do not need to set up anything yet. I will send you the link and a guide when the app is ready.";
+  assert.ok(r.text.includes(`${before}\n\n${once}\n\n${after}`), "text: set-up-once paragraph in place");
+  const p = (s: string) => `<p style="margin:0 0 16px">${s}</p>`;
+  assert.ok(r.html.includes(`${p(before)}\n${p(once)}\n${p(after)}`), "html: set-up-once paragraph in place");
+  assert.equal(r.text.split(once).length, 2, "one set-up-once paragraph");
+
+  assert.equal(setupEmail.subject, "How Thamani will work on your iPhone");
+  assert.equal(setupEmail.preview, "What you will set up, and what it uses.");
+});
+
 test("resend mailer sends from Anne at Thamani with reply-to, headers and an idempotency key", async () => {
   const { impl, calls } = fakeFetch(() => Response.json({ id: "x" }));
   const mailer = new ResendMailer("re_key", "Anne at Thamani <anne@thamani.app>", "hello@thamani.app", impl);

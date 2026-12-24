@@ -49,7 +49,7 @@ export const setupEmail: EmailContent = {
   paragraphs: [
     ["Hi,"],
     [
-      "On Android, Thamani works from your M-PESA messages once you allow it. An iPhone does not give any app that access, so you will make the connection yourself using a Shortcut, which is a small automation in Apple's Shortcuts app.",
+      "Thamani works from your M-PESA messages. An iPhone does not give any app access to your SMS, so you will make the connection yourself using a Shortcut, which is a small automation in Apple's Shortcuts app.",
     ],
     [
       "When a new M-PESA message comes in, the Shortcut passes it to Thamani. Thamani then adds it to your record, so that you get to see where your money went without typing it in.",
@@ -60,6 +60,7 @@ export const setupEmail: EmailContent = {
     [
       "One thing to know before you start is that your record begins on the day you set it up. The first version cannot bring in your earlier messages, so if you join in the middle of a month, you will only see the part that comes after.",
     ],
+    ["You only need to set up the Shortcut once. If you change phones or reinstall Thamani, you will need to set it up again."],
     ["You do not need to set up anything yet. I will send you the link and a guide when the app is ready."],
     ...signOffWithPs(
       "PS: You are still just a fog away from your financial goals. Setting up the Shortcut is how you will start to clear it on your iPhone.",
