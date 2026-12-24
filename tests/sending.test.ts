@@ -218,6 +218,20 @@ test("email 3 has its PS after the sign-off and before the unsubscribe link, wit
   );
 });
 
+test("email 2 opens with draft 20's first paragraph", () => {
+  const r = renderEmail(setupEmail, "https://www.thamani.app", "1.x");
+  const first =
+    "Thamani works from your M-PESA messages. An iPhone does not give any app access to your SMS, so you will make the connection yourself using a Shortcut, which is a small automation in Apple's Shortcuts app.";
+  assert.ok(r.text.startsWith(`Hi,\n\n${first}\n\n`), "text");
+  assert.ok(r.html.includes(`<p style="margin:0 0 16px">Hi,</p>\n<p style="margin:0 0 16px">${first}</p>`), "html");
+  for (const old of ["On Android", "once you allow it", "that access"]) {
+    assert.equal(r.text.includes(old), false, `text drops "${old}"`);
+    assert.equal(r.html.includes(old), false, `html drops "${old}"`);
+  }
+  assert.equal(setupEmail.subject, "How Thamani will work on your iPhone");
+  assert.equal(setupEmail.preview, "What you will set up, and what it uses.");
+});
+
 test("resend mailer sends from Anne at Thamani with reply-to, headers and an idempotency key", async () => {
   const { impl, calls } = fakeFetch(() => Response.json({ id: "x" }));
   const mailer = new ResendMailer("re_key", "Anne at Thamani <anne@thamani.app>", "hello@thamani.app", impl);

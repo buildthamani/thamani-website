@@ -49,7 +49,7 @@ export const setupEmail: EmailContent = {
   paragraphs: [
     ["Hi,"],
     [
-      "On Android, Thamani works from your M-PESA messages once you allow it. An iPhone does not give any app that access, so you will make the connection yourself using a Shortcut, which is a small automation in Apple's Shortcuts app.",
+      "Thamani works from your M-PESA messages. An iPhone does not give any app access to your SMS, so you will make the connection yourself using a Shortcut, which is a small automation in Apple's Shortcuts app.",
     ],
     [
       "When a new M-PESA message comes in, the Shortcut passes it to Thamani. Thamani then adds it to your record, so that you get to see where your money went without typing it in.",
