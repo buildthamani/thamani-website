@@ -120,17 +120,27 @@ test("unsubscribe tokens name the row id, not the email, and can't be forged", (
   assert.equal(verifyUnsubscribeToken(null, SECRET), null);
 });
 
+const PS_LINES = {
+  welcome:
+    "PS: You are a fog away from achieving your financial goals. The fog is not knowing where your money goes, and Thamani helps you clear it.",
+  setup:
+    "PS: You are still just a fog away from your financial goals. Setting up the Shortcut is how you will start to clear it on your iPhone.",
+  ready: "PS: Remember the fog between you and your financial goals? Today you can start clearing it.",
+};
+
 test("emails use the draft's exact words, an unsubscribe link and one-click headers", () => {
   const r = renderEmail(welcomeEmail, "https://www.thamani.app", createUnsubscribeToken(5, SECRET));
   assert.equal(r.subject, "You are on the Thamani iPhone list");
   assert.ok(r.text.includes("Thank you for joining the waitlist. Thamani is coming soon to iPhone"));
   assert.ok(r.text.includes("Regards,\nAnne\nThamani"));
+  assert.ok(r.text.includes(PS_LINES.welcome));
   assert.ok(r.html.includes("Here is what happens next."), "preview line");
   assert.match(r.text, /Unsubscribe: https:\/\/www\.thamani\.app\/unsubscribe\?t=5\./);
   assert.match(r.headers["List-Unsubscribe"], /^<https:\/\/www\.thamani\.app\/api\/unsubscribe\?t=5\..+>$/);
   assert.equal(r.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
 
   assert.equal(setupEmail.subject, "How Thamani will work on your iPhone");
+  assert.ok(renderEmail(setupEmail, "https://www.thamani.app", "1.x").text.includes(PS_LINES.setup));
 
   const without = renderEmail(
     readyEmail({ appStoreUrl: "https://apps.apple.com/x", setupGuideUrl: "https://www.thamani.app/guide" }),
@@ -139,12 +149,51 @@ test("emails use the draft's exact words, an unsubscribe link and one-click head
   );
   assert.ok(without.text.includes("First, install the app: https://apps.apple.com/x"));
   assert.equal(without.text.includes("14 days"), false, "free days only when they work");
+  assert.ok(without.text.includes(PS_LINES.ready));
   const withDays = renderEmail(
     readyEmail({ appStoreUrl: "https://a", setupGuideUrl: "https://b", freeDaysTerms: "Then KES 299 a month." }),
     "https://www.thamani.app",
     "1.x",
   );
   assert.ok(withDays.text.includes("You can use Thamani free for up to 14 days. Then KES 299 a month."));
+});
+
+function assertPsAfterSignOff(content: Parameters<typeof renderEmail>[0], ps: string) {
+  const r = renderEmail(content, "https://www.thamani.app", "1.x");
+
+  // Plain text: sign-off, then the PS as its own paragraph, then the unsubscribe link.
+  const textSignOff = r.text.indexOf("Regards,\nAnne\nThamani");
+  const textPs = r.text.indexOf(`\n\n${ps}\n\n`);
+  const textUnsubscribe = r.text.indexOf("Unsubscribe: ");
+  assert.ok(textSignOff >= 0, "text sign-off");
+  assert.ok(textPs > textSignOff, "text PS after the sign-off");
+  assert.ok(textUnsubscribe > textPs, "text PS before the unsubscribe link");
+  assert.equal(r.text.split("PS:").length, 2, "one PS in the text");
+
+  // HTML: the same order, with the PS in a paragraph of its own.
+  const htmlSignOff = r.html.indexOf("Regards,<br>Anne<br>Thamani</p>");
+  const htmlPs = r.html.indexOf(`<p style="margin:0 0 16px">${ps}</p>`);
+  const htmlUnsubscribe = r.html.indexOf(">Unsubscribe</a>");
+  assert.ok(htmlSignOff >= 0, "html sign-off");
+  assert.ok(htmlPs > htmlSignOff, "html PS after the sign-off");
+  assert.ok(htmlUnsubscribe > htmlPs, "html PS before the unsubscribe link");
+  assert.equal(r.html.split("PS:").length, 2, "one PS in the html");
+}
+
+test("email 1 has its PS after the sign-off and before the unsubscribe link", () => {
+  assertPsAfterSignOff(welcomeEmail, PS_LINES.welcome);
+});
+
+test("email 2 has its PS after the sign-off and before the unsubscribe link", () => {
+  assertPsAfterSignOff(setupEmail, PS_LINES.setup);
+});
+
+test("email 3 has its PS after the sign-off and before the unsubscribe link, with or without free days", () => {
+  assertPsAfterSignOff(readyEmail({ appStoreUrl: "https://a", setupGuideUrl: "https://b" }), PS_LINES.ready);
+  assertPsAfterSignOff(
+    readyEmail({ appStoreUrl: "https://a", setupGuideUrl: "https://b", freeDaysTerms: "Then KES 299 a month." }),
+    PS_LINES.ready,
+  );
 });
 
 test("resend mailer sends from Anne at Thamani with reply-to, headers and an idempotency key", async () => {

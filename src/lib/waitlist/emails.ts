@@ -1,6 +1,6 @@
 // The three waitlist emails, word for word from Copy whisperer's draft 15
-// (Part 2), approved by Eric on 23 December. Do not edit the words here
-// without a new draft.
+// (Part 2), approved by Eric on 23 December, with the approved PS lines
+// added after the sign-off. Do not edit the words here without a new draft.
 //
 // Each email gets a personal unsubscribe link at the bottom and the
 // one-click List-Unsubscribe headers.
@@ -18,6 +18,9 @@ type Piece = string | { href: string; text: string };
 
 const SIGN_OFF: Piece[][] = [["Regards,\nAnne\nThamani"]];
 
+/** The sign-off, then the email's own PS as a paragraph of its own. */
+const signOffWithPs = (ps: string): Piece[][] => [...SIGN_OFF, [ps]];
+
 export const welcomeEmail: EmailContent = {
   subject: "You are on the Thamani iPhone list",
   preview: "Here is what happens next.",
@@ -33,7 +36,9 @@ export const welcomeEmail: EmailContent = {
     [
       "You do not need to do anything for now. If you change your mind, you can unsubscribe at the bottom of any of these emails.",
     ],
-    ...SIGN_OFF,
+    ...signOffWithPs(
+      "PS: You are a fog away from achieving your financial goals. The fog is not knowing where your money goes, and Thamani helps you clear it.",
+    ),
   ],
 };
 
@@ -58,7 +63,9 @@ export const setupEmail: EmailContent = {
       "One thing to know before you start is that your record begins on the day you set it up. The first version cannot bring in your earlier messages, so if you join in the middle of a month, you will only see the part that comes after.",
     ],
     ["You do not need to set up anything yet. I will send you the link and a guide when the app is ready."],
-    ...SIGN_OFF,
+    ...signOffWithPs(
+      "PS: You are still just a fog away from your financial goals. Setting up the Shortcut is how you will start to clear it on your iPhone.",
+    ),
   ],
 };
 
@@ -90,7 +97,7 @@ export function readyEmail({ appStoreUrl, setupGuideUrl, freeDaysTerms }: ReadyE
       [
         "If you get stuck, reply to this email and tell me which step you are on, and we will help you from there.",
       ],
-      ...SIGN_OFF,
+      ...signOffWithPs("PS: Remember the fog between you and your financial goals? Today you can start clearing it."),
     ],
   };
 }
