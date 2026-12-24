@@ -85,7 +85,7 @@ export class SupabaseWaitlistStore implements WaitlistSendingStore, CleanupStore
   }
 
   private async select(operation: string, filters: string[], limit: number): Promise<Signup[]> {
-    const query = ["select=id,email,round:welcome_round", "unsubscribed_at=is.null", ...filters, "order=joined_at.asc", `limit=${limit}`];
+    const query = ["select=id,email,round:welcome_round,welcomeSentAt:welcome_sent_at", "unsubscribed_at=is.null", ...filters, "order=joined_at.asc", `limit=${limit}`];
     const res = await this.request(operation, `waitlist_signups?${query.join("&")}`, {
       method: "GET",
       headers: this.headers(),

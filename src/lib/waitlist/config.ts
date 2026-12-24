@@ -16,8 +16,19 @@ export interface WaitlistConfig {
   siteUrl: string;
   /** Signs unsubscribe links and hashes visitor addresses for the rate limit. */
   secret: string;
-  setupEmailOn: boolean;
-  setupEmailDelayDays: number;
+  /**
+   * Days after joining that email 2 (the story) goes out. Email 2 is always
+   * on before launch: email 1 promises it, so the two go live together.
+   */
+  storyEmailDelayDays: number;
+  /**
+   * WAITLIST_STORY_START: when the new email 1 (which promises the story)
+   * went live, as an ISO time. People whose welcome went out before it are
+   * early joiners and get "I have a short story for you." in email 2. Unset
+   * or invalid: everyone gets that line, which is right for early joiners and
+   * still reads well for the rest.
+   */
+  storyStart?: Date;
   dailySendCap: number;
   /**
    * WAITLIST_LAUNCHED=on once the iPhone app is out: new joiners (and people
@@ -50,32 +61,29 @@ export class WaitlistConfigError extends Error {
   }
 }
 
-export const READY_ENV = ["READY_APP_STORE_URL", "READY_SETUP_GUIDE_URL", "READY_FREE_DAYS_TERMS"] as const;
-
 /**
- * All three READY_* values must be set, without placeholders, before email 3
- * can go out. The links must be https. READY_FREE_DAYS_TERMS=none leaves the
- * free-days paragraph out (for when the free days don't work in the released
- * iPhone app); anything else is the text after "You can use Thamani free for
- * up to 14 days."
+ * Email 3 needs only the App Store link. It has no setup guide link and no
+ * free-days paragraph, so READY_SETUP_GUIDE_URL and READY_FREE_DAYS_TERMS are
+ * no longer read.
  */
+export const READY_ENV = ["READY_APP_STORE_URL"] as const;
+
+/** READY_APP_STORE_URL must be set, https, and not a placeholder. */
 export function readReadyInputs(env: Record<string, string | undefined> = process.env): ReadyCheck {
   const value = (name: (typeof READY_ENV)[number]) => env[name]?.trim() ?? "";
   const missing = READY_ENV.filter((name) => {
     const v = value(name);
-    if (!v || v.includes(PLACEHOLDER)) return true;
-    return name !== "READY_FREE_DAYS_TERMS" && !/^https:\/\/\S+$/.test(v);
+    return !v || v.includes(PLACEHOLDER) || !/^https:\/\/\S+$/.test(v);
   });
   if (missing.length > 0) return { ok: false, missing };
-  const terms = value("READY_FREE_DAYS_TERMS");
-  return {
-    ok: true,
-    inputs: {
-      appStoreUrl: value("READY_APP_STORE_URL"),
-      setupGuideUrl: value("READY_SETUP_GUIDE_URL"),
-      freeDaysTerms: terms.toLowerCase() === "none" ? undefined : terms,
-    },
-  };
+  return { ok: true, inputs: { appStoreUrl: value("READY_APP_STORE_URL") } };
+}
+
+function isoTime(value: string | undefined): Date | undefined {
+  const v = value?.trim();
+  if (!v) return undefined;
+  const date = new Date(v);
+  return Number.isNaN(date.getTime()) ? undefined : date;
 }
 
 function positiveInt(value: string | undefined, fallback: number): number {
@@ -101,8 +109,9 @@ export function readWaitlistConfig(env: Record<string, string | undefined> = pro
     replyTo: env.WAITLIST_EMAIL_REPLY_TO!.trim(),
     siteUrl: (env.WAITLIST_SITE_URL?.trim() || "https://www.thamani.app").replace(/\/+$/, ""),
     secret: env.WAITLIST_UNSUBSCRIBE_SECRET!.trim(),
-    setupEmailOn: env.WAITLIST_SETUP_EMAIL?.trim().toLowerCase() === "on",
-    setupEmailDelayDays: positiveInt(env.WAITLIST_SETUP_EMAIL_DELAY_DAYS, 3),
+    // WAITLIST_SETUP_EMAIL is no longer read: email 2 goes live with email 1.
+    storyEmailDelayDays: positiveInt(env.WAITLIST_SETUP_EMAIL_DELAY_DAYS, 3),
+    storyStart: isoTime(env.WAITLIST_STORY_START),
     dailySendCap: positiveInt(env.WAITLIST_DAILY_SEND_CAP, 80),
     launched: env.WAITLIST_LAUNCHED?.trim().toLowerCase() === "on",
     ready: readReadyInputs(env),

@@ -12,7 +12,7 @@ type Message =
   | { kind: "failed" };
 
 const NOTE =
-  "You'll get three emails: a welcome, how the setup works, and the link when it's ready. If it takes longer than we expect, we'll send you an update too. You can stop them any time.";
+  "You'll get three emails: a welcome, a short story, and the link when it's ready. You can stop them any time.";
 
 function ErrorIcon() {
   return (

@@ -16,6 +16,8 @@ export interface Signup {
   email: string;
   /** Times the person rejoined after unsubscribing (0 for most). */
   round?: number;
+  /** When email 1 went out (ISO), from the due queries; decides early joiners. */
+  welcomeSentAt?: string | null;
 }
 
 export interface WaitlistStore {

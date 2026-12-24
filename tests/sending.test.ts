@@ -5,7 +5,7 @@ import { firstEmailSender, getBackend } from "../src/lib/waitlist/backend.ts";
 import { createWaitlistHandler } from "../src/lib/waitlist/handler.ts";
 import { SupabaseRateLimiter, SupabaseWaitlistStore, supabaseHeaders } from "../src/lib/waitlist/supabase.ts";
 import { MailerError, ResendMailer, type Mailer, type OutgoingEmail } from "../src/lib/waitlist/mailer.ts";
-import { readyEmail, renderEmail, setupEmail, welcomeEmail } from "../src/lib/waitlist/emails.ts";
+import { readyEmail, renderEmail, storyEmail, welcomeEmail } from "../src/lib/waitlist/emails.ts";
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "../src/lib/waitlist/unsubscribe.ts";
 import { createUnsubscribeHandlers } from "../src/lib/waitlist/unsubscribe-handler.ts";
 import { runDailyJob } from "../src/lib/waitlist/jobs.ts";
@@ -43,8 +43,14 @@ test("config: names what is missing, never values; refuses placeholders", () => 
   assert.equal(c.from, "Anne at Thamani <anne@thamani.app>");
   assert.equal(c.supabaseUrl, "https://example.supabase.co");
   assert.equal(c.siteUrl, "https://www.thamani.app");
-  assert.equal(c.setupEmailOn, false, "email 2 is off unless switched on");
+  assert.equal(c.storyEmailDelayDays, 3, "email 2 three days after joining");
+  assert.equal(c.storyStart, undefined, "no story start unless set");
   assert.equal(c.dailySendCap, 80);
+  assert.equal(
+    readWaitlistConfig({ ...ENV, WAITLIST_STORY_START: "2027-01-05T09:00:00Z" }).storyStart?.toISOString(),
+    "2027-01-05T09:00:00.000Z",
+  );
+  assert.equal(readWaitlistConfig({ ...ENV, WAITLIST_STORY_START: "soon" }).storyStart, undefined, "invalid: unset");
 });
 
 test("supabase store joins through waitlist_join, with the email only in the body", async () => {
@@ -77,7 +83,7 @@ test("supabase store: due queries always skip unsubscribed people", async () => 
   await store.dueSetup(new Date("2026-12-20T00:00:00Z"), 10);
   await store.dueReady(10);
   for (const c of calls) assert.match(c.url, /unsubscribed_at=is\.null/);
-  assert.match(calls[0].url, /select=id,email,round:welcome_round/);
+  assert.match(calls[0].url, /select=id,email,round:welcome_round,welcomeSentAt:welcome_sent_at/);
   assert.match(calls[1].url, /welcome_sent_at=not\.is\.null&setup_sent_at=is\.null/);
 });
 
@@ -122,40 +128,21 @@ test("unsubscribe tokens name the row id, not the email, and can't be forged", (
 
 const PS_LINES = {
   welcome:
-    "PS: You are a fog away from achieving your financial goals. The fog is not knowing where your money goes, and Thamani helps you clear it.",
-  setup:
-    "PS: You are still just a fog away from your financial goals. Setting up the Shortcut is how you will start to clear it on your iPhone.",
-  ready: "PS: Remember the fog between you and your financial goals? Today you can start clearing it.",
+    "PS: You're just a fog away from your financial goals. The fog is when pesa imeisha and you can't tell where it went. Thamani helps you clear it.",
+  story: "PS: The fog is why that plan of yours keeps moving to next year. We can't wait to help you clear it.",
+  ready: "PS: Remember the fog between you and your financial goals? Leo tunaanza kuiclear.",
 };
 
-test("emails use the draft's exact words, an unsubscribe link and one-click headers", () => {
+test("emails have an unsubscribe link and one-click headers", () => {
   const r = renderEmail(welcomeEmail, "https://www.thamani.app", createUnsubscribeToken(5, SECRET));
-  assert.equal(r.subject, "You are on the Thamani iPhone list");
-  assert.ok(r.text.includes("Thank you for joining the waitlist. Thamani is coming soon to iPhone"));
+  assert.equal(r.subject, "Welcome to Thamani");
   assert.ok(r.text.includes("Regards,\nAnne\nThamani"));
   assert.ok(r.text.includes(PS_LINES.welcome));
   assert.ok(r.html.includes("Here is what happens next."), "preview line");
   assert.match(r.text, /Unsubscribe: https:\/\/www\.thamani\.app\/unsubscribe\?t=5\./);
+  assert.match(r.html, /<a href="https:\/\/www\.thamani\.app\/unsubscribe\?t=5\.[^"]+" style="color:#727472">Unsubscribe<\/a>/);
   assert.match(r.headers["List-Unsubscribe"], /^<https:\/\/www\.thamani\.app\/api\/unsubscribe\?t=5\..+>$/);
   assert.equal(r.headers["List-Unsubscribe-Post"], "List-Unsubscribe=One-Click");
-
-  assert.equal(setupEmail.subject, "How Thamani will work on your iPhone");
-  assert.ok(renderEmail(setupEmail, "https://www.thamani.app", "1.x").text.includes(PS_LINES.setup));
-
-  const without = renderEmail(
-    readyEmail({ appStoreUrl: "https://apps.apple.com/x", setupGuideUrl: "https://www.thamani.app/guide" }),
-    "https://www.thamani.app",
-    "1.x",
-  );
-  assert.ok(without.text.includes("First, install the app: https://apps.apple.com/x"));
-  assert.equal(without.text.includes("14 days"), false, "free days only when they work");
-  assert.ok(without.text.includes(PS_LINES.ready));
-  const withDays = renderEmail(
-    readyEmail({ appStoreUrl: "https://a", setupGuideUrl: "https://b", freeDaysTerms: "Then KES 299 a month." }),
-    "https://www.thamani.app",
-    "1.x",
-  );
-  assert.ok(withDays.text.includes("You can use Thamani free for up to 14 days. Then KES 299 a month."));
 });
 
 function assertPsAfterSignOff(content: Parameters<typeof renderEmail>[0], ps: string) {
@@ -180,68 +167,11 @@ function assertPsAfterSignOff(content: Parameters<typeof renderEmail>[0], ps: st
   assert.equal(r.html.split("PS:").length, 2, "one PS in the html");
 }
 
-test("email 1 reads word for word as draft 19", () => {
-  const r = renderEmail(welcomeEmail, "https://www.thamani.app", "1.x");
-  assert.equal(welcomeEmail.subject, "You are on the Thamani iPhone list");
-  assert.equal(welcomeEmail.preview, "Here is what happens next.");
-  assert.equal(
-    r.text,
-    [
-      "Hi,",
-      "Thank you for joining the waitlist. Thamani is coming soon to iPhone, and I will email you the link when you can download it.",
-      "You do not need to do anything for now. If you change your mind, you can unsubscribe at the bottom of any of these emails.",
-      "Regards,\nAnne\nThamani",
-      PS_LINES.welcome,
-      "",
-      "Unsubscribe: https://www.thamani.app/unsubscribe?t=1.x",
-    ].join("\n\n"),
-  );
-  for (const removed of ["Before then", "one more email", "takes longer than we expect", "an update as well"]) {
-    assert.equal(r.text.includes(removed), false, `text drops "${removed}"`);
-    assert.equal(r.html.includes(removed), false, `html drops "${removed}"`);
-  }
-});
-
-test("email 1 has its PS after the sign-off and before the unsubscribe link", () => {
+test("each email has its PS after the sign-off and before the unsubscribe link", () => {
   assertPsAfterSignOff(welcomeEmail, PS_LINES.welcome);
-});
-
-test("email 2 has its PS after the sign-off and before the unsubscribe link", () => {
-  assertPsAfterSignOff(setupEmail, PS_LINES.setup);
-});
-
-test("email 3 has its PS after the sign-off and before the unsubscribe link, with or without free days", () => {
-  assertPsAfterSignOff(readyEmail({ appStoreUrl: "https://a", setupGuideUrl: "https://b" }), PS_LINES.ready);
-  assertPsAfterSignOff(
-    readyEmail({ appStoreUrl: "https://a", setupGuideUrl: "https://b", freeDaysTerms: "Then KES 299 a month." }),
-    PS_LINES.ready,
-  );
-});
-
-test("email 2 opens with draft 20's first paragraph and has the set-up-once paragraph in place", () => {
-  const r = renderEmail(setupEmail, "https://www.thamani.app", "1.x");
-  const first =
-    "Thamani works from your M-PESA messages. An iPhone does not give any app access to your SMS, so you will make the connection yourself using a Shortcut, which is a small automation in Apple's Shortcuts app.";
-  assert.ok(r.text.startsWith(`Hi,\n\n${first}\n\n`), "text");
-  assert.ok(r.html.includes(`<p style="margin:0 0 16px">Hi,</p>\n<p style="margin:0 0 16px">${first}</p>`), "html");
-  for (const old of ["On Android", "once you allow it", "that access"]) {
-    assert.equal(r.text.includes(old), false, `text drops "${old}"`);
-    assert.equal(r.html.includes(old), false, `html drops "${old}"`);
-  }
-
-  // The set-up-once paragraph sits between "One thing to know..." and "You do not need to set up anything yet...".
-  const before =
-    "One thing to know before you start is that your record begins on the day you set it up. The first version cannot bring in your earlier messages, so if you join in the middle of a month, you will only see the part that comes after.";
-  const once =
-    "You only need to set up the Shortcut once. If you change phones or reinstall Thamani, you will need to set it up again.";
-  const after = "You do not need to set up anything yet. I will send you the link and a guide when the app is ready.";
-  assert.ok(r.text.includes(`${before}\n\n${once}\n\n${after}`), "text: set-up-once paragraph in place");
-  const p = (s: string) => `<p style="margin:0 0 16px">${s}</p>`;
-  assert.ok(r.html.includes(`${p(before)}\n${p(once)}\n${p(after)}`), "html: set-up-once paragraph in place");
-  assert.equal(r.text.split(once).length, 2, "one set-up-once paragraph");
-
-  assert.equal(setupEmail.subject, "How Thamani will work on your iPhone");
-  assert.equal(setupEmail.preview, "What you will set up, and what it uses.");
+  assertPsAfterSignOff(storyEmail({ earlyJoiner: false }), PS_LINES.story);
+  assertPsAfterSignOff(storyEmail({ earlyJoiner: true }), PS_LINES.story);
+  assertPsAfterSignOff(readyEmail({ appStoreUrl: "https://apps.apple.com/x" }), PS_LINES.ready);
 });
 
 test("resend mailer sends from Anne at Thamani with reply-to, headers and an idempotency key", async () => {
@@ -289,19 +219,18 @@ function sendingWith(store: FakeStore, mailer: Mailer, overrides: Partial<Waitli
   return { store, mailer, config: { ...readWaitlistConfig(ENV), ...overrides } };
 }
 
-test("daily job retries welcomes, and sends email 2 only when switched on", async () => {
+test("daily job retries welcomes and sends email 2 (the story), with no switch needed", async () => {
   const sent: OutgoingEmail[] = [];
   const mailer: Mailer = { send: async (e) => void sent.push(e) };
   const noSleep = { sleep: async () => {}, now: new Date("2026-12-23T06:00:00Z") };
 
   const store = new FakeStore();
   store.welcome = [{ id: 1, email: "a@gmail.com" }];
-  store.setup = [{ id: 2, email: "b@gmail.com" }];
-  const off = await runDailyJob(sendingWith(store, mailer), noSleep);
-  assert.deepEqual(off.welcome, { sent: 1, failed: 0 });
-  assert.equal(off.setup.sent, 0);
+  const welcomed = await runDailyJob(sendingWith(store, mailer), noSleep);
+  assert.deepEqual(welcomed.welcome, { sent: 1, failed: 0 });
   assert.deepEqual(store.marked, ["welcome_sent_at:1"]);
   assert.equal(sent[0].idempotencyKey, "waitlist-welcome-1");
+  assert.equal(sent[0].subject, "Welcome to Thamani");
 
   // Someone who rejoined after unsubscribing gets a new key, so Resend doesn't drop it as a repeat.
   const rejoined = new FakeStore();
@@ -313,10 +242,13 @@ test("daily job retries welcomes, and sends email 2 only when switched on", asyn
 
   const store2 = new FakeStore();
   store2.setup = [{ id: 2, email: "b@gmail.com" }];
-  const on = await runDailyJob(sendingWith(store2, mailer, { setupEmailOn: true }), noSleep);
+  // WAITLIST_SETUP_EMAIL=off no longer holds email 2 back: it goes live with email 1.
+  const on = await runDailyJob(sendingWith(store2, mailer, readWaitlistConfig({ ...ENV, WAITLIST_SETUP_EMAIL: "off" })), noSleep);
   assert.equal(on.setup.sent, 1);
   assert.equal(store2.setupBefore?.toISOString(), "2026-12-20T06:00:00.000Z", "3 days after joining");
-  assert.equal(sent.at(-1)?.subject, "How Thamani will work on your iPhone");
+  assert.equal(sent.at(-1)?.subject, "So where did the money go?");
+  assert.equal(sent.at(-1)?.idempotencyKey, "waitlist-setup-2");
+  assert.deepEqual(store2.marked, ["setup_sent_at:2"]);
 });
 
 test("daily job stops at Resend's limit and respects the cap", async () => {
@@ -382,23 +314,26 @@ test("unsubscribe: the button and one-click both work; GET only redirects", asyn
 
 // ---- Launch switch: WAITLIST_LAUNCHED ----
 
-const READY = {
-  READY_APP_STORE_URL: "https://apps.apple.com/app/thamani/id1",
-  READY_SETUP_GUIDE_URL: "https://www.thamani.app/iphone-setup",
-  READY_FREE_DAYS_TERMS: "none",
-};
+const READY = { READY_APP_STORE_URL: "https://apps.apple.com/app/thamani/id1" };
 
-test("email 3 settings: all three required, names only when missing", () => {
-  const empty = readReadyInputs({});
-  assert.deepEqual(empty, { ok: false, missing: ["READY_APP_STORE_URL", "READY_SETUP_GUIDE_URL", "READY_FREE_DAYS_TERMS"] });
+test("email 3 needs only the App Store link, not the setup guide or free-days settings", () => {
+  assert.deepEqual(readReadyInputs({}), { ok: false, missing: ["READY_APP_STORE_URL"] });
+  assert.deepEqual(readReadyInputs({ READY_APP_STORE_URL: "REPLACE_ME" }), { ok: false, missing: ["READY_APP_STORE_URL"] });
+  assert.deepEqual(readReadyInputs({ READY_APP_STORE_URL: "http://x.com" }), { ok: false, missing: ["READY_APP_STORE_URL"] });
 
-  const bad = readReadyInputs({ ...READY, READY_APP_STORE_URL: "REPLACE_ME", READY_SETUP_GUIDE_URL: "http://x.com" });
-  assert.deepEqual(bad, { ok: false, missing: ["READY_APP_STORE_URL", "READY_SETUP_GUIDE_URL"] });
+  // Ready with only the App Store link: no READY_SETUP_GUIDE_URL, no READY_FREE_DAYS_TERMS.
+  assert.deepEqual(readReadyInputs(READY), { ok: true, inputs: { appStoreUrl: READY.READY_APP_STORE_URL } });
+  // Setting the old two changes nothing, and they never reach the email.
+  const withOld = readReadyInputs({ ...READY, READY_SETUP_GUIDE_URL: "https://x/guide", READY_FREE_DAYS_TERMS: "Then KES 299 a month." });
+  assert.deepEqual(withOld, { ok: true, inputs: { appStoreUrl: READY.READY_APP_STORE_URL } });
+  const r = renderEmail(readyEmail({ appStoreUrl: READY.READY_APP_STORE_URL }), "https://www.thamani.app", "1.x");
+  for (const gone of ["guide", "14 days", "free", "x/guide"]) {
+    assert.equal(r.text.includes(gone), false, `text has no "${gone}"`);
+  }
 
-  const none = readReadyInputs(READY);
-  assert.ok(none.ok && none.inputs.freeDaysTerms === undefined, '"none" leaves the free-days paragraph out');
-  const terms = readReadyInputs({ ...READY, READY_FREE_DAYS_TERMS: "Then KES 299 a month." });
-  assert.ok(terms.ok && terms.inputs.freeDaysTerms === "Then KES 299 a month.");
+  // The launch switch with only the App Store link is enough to send email 3.
+  const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
+  assert.ok(config.ready.ok);
 
   assert.equal(readWaitlistConfig(ENV).launched, false, "off unless set to on");
   assert.equal(readWaitlistConfig({ ...ENV, WAITLIST_LAUNCHED: "on" }).launched, true);
@@ -425,8 +360,9 @@ test("switch on: a new joiner gets email 3 right away, not email 1", async () =>
   const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
   await firstEmailSender(sendingWith(store, mailer, config))!({ id: 5, email: "a@gmail.com", round: 0 });
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].subject, "Thamani is ready for your iPhone");
-  assert.ok(sent[0].text.includes(READY.READY_APP_STORE_URL));
+  assert.equal(sent[0].subject, "Thamani is here");
+  assert.ok(sent[0].text.includes(`Download Thamani: ${READY.READY_APP_STORE_URL}`));
+  assert.ok(sent[0].html.includes(`<a href="${READY.READY_APP_STORE_URL}"`));
   assert.equal(sent[0].idempotencyKey, "waitlist-ready-5");
   assert.deepEqual(store.marked, ["ready_sent_at:5"]);
 });
@@ -436,11 +372,11 @@ test("switch on: someone rejoining after unsubscribing gets email 3 again, with 
   const store = new FakeStore();
   const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
   await firstEmailSender(sendingWith(store, mailer, config))!({ id: 5, email: "a@gmail.com", round: 2 });
-  assert.equal(sent[0].subject, "Thamani is ready for your iPhone");
+  assert.equal(sent[0].subject, "Thamani is here");
   assert.equal(sent[0].idempotencyKey, "waitlist-ready-5-2");
 });
 
-test("switch on without the READY_* settings: the join is saved, nothing is sent, no address logged", async () => {
+test("switch on without the App Store link: the join is saved, nothing is sent, no address logged", async () => {
   const env = { ...ENV, WAITLIST_FORM: "supabase", VERCEL_ENV: "production", WAITLIST_LAUNCHED: "on", READY_APP_STORE_URL: "REPLACE_ME" };
   const { impl, calls } = fakeFetch((call) => {
     if (call.url.endsWith("/rpc/consume_rate_limit")) return Response.json(true);
@@ -477,7 +413,7 @@ test("switch on without the READY_* settings: the join is saved, nothing is sent
   store.welcome = [{ id: 1, email: "a@gmail.com" }];
   const { sent, mailer } = mailbox();
   const result = await runDailyJob(sendingWith(store, mailer, readWaitlistConfig(env)), { sleep: async () => {} });
-  assert.deepEqual(result.readyMissing, ["READY_APP_STORE_URL", "READY_SETUP_GUIDE_URL", "READY_FREE_DAYS_TERMS"]);
+  assert.deepEqual(result.readyMissing, ["READY_APP_STORE_URL"]);
   assert.equal(sent.length, 0);
 });
 
@@ -486,7 +422,7 @@ test("switch on: the daily job sends no email 1 or 2 to anyone", async () => {
   const store = new FakeStore();
   store.welcome = [{ id: 1, email: "a@gmail.com" }];
   store.setup = [{ id: 2, email: "b@gmail.com" }];
-  const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on", WAITLIST_SETUP_EMAIL: "on" });
+  const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
   const result = await runDailyJob(sendingWith(store, mailer, config), { sleep: async () => {} });
   assert.equal(sent.length, 0);
   assert.deepEqual(store.marked, []);

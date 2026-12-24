@@ -29,7 +29,7 @@ export interface Backend {
   /**
    * Sends the first email to a new signup (or someone rejoining): email 1, or
    * email 3 once WAITLIST_LAUNCHED=on. Absent on the stand-in, which sends
-   * nothing, and when launched without email 3's READY_* settings.
+   * nothing, and when launched without email 3's App Store link.
    */
   firstEmail?: (signup: Signup) => Promise<void>;
 }
@@ -54,11 +54,17 @@ export function getSending(env: Env = process.env, fetchImpl: typeof fetch = fet
   };
 }
 
+// Every email the waitlist can send: 1 (welcome), 2 (the story, still
+// recorded in setup_sent_at) and 3 (ready). There is no delay or progress
+// email: email 2 says the next email is the launch, so after email 2 the only
+// email anyone can get is email 3.
 const COLUMN = {
   welcome: "welcome_sent_at",
   setup: "setup_sent_at",
   ready: "ready_sent_at",
 } as const;
+
+export const WAITLIST_EMAIL_KINDS = Object.keys(COLUMN) as (keyof typeof COLUMN)[];
 
 /** Sends one waitlist email and records it. The caller has already skipped unsubscribed people. */
 export async function sendWaitlistEmail(
@@ -80,8 +86,8 @@ export async function sendWaitlistEmail(
 }
 
 /**
- * Email 1 before launch; email 3 after. Launched but missing any READY_*
- * setting: undefined, so nothing is sent (the signup is still saved, and the
+ * Email 1 before launch; email 3 after. Launched but missing
+ * READY_APP_STORE_URL: undefined, so nothing is sent (the signup is still saved, and the
  * daily job reports the missing names).
  */
 export function firstEmailSender(sending: Sending): ((signup: Signup) => Promise<void>) | undefined {
