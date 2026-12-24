@@ -1,6 +1,8 @@
 // The three waitlist emails, word for word from Copy whisperer's draft 15
 // (Part 2), approved by Eric on 23 December, with the approved PS lines
-// added after the sign-off. Do not edit the words here without a new draft.
+// added after the sign-off. Email 1 follows draft 19, which drops the
+// paragraphs about the setup email and a delay update. Do not edit the
+// words here without a new draft.
 //
 // Each email gets a personal unsubscribe link at the bottom and the
 // one-click List-Unsubscribe headers.
@@ -29,10 +31,6 @@ export const welcomeEmail: EmailContent = {
     [
       "Thank you for joining the waitlist. Thamani is coming soon to iPhone, and I will email you the link when you can download it.",
     ],
-    [
-      "Before then, I will send you one more email about how the setup works. It is a bit different from Android, since an iPhone does not give apps access to your SMS, and I would like you to know what to expect.",
-    ],
-    ["If the app takes longer than we expect, I will send you an update as well."],
     [
       "You do not need to do anything for now. If you change your mind, you can unsubscribe at the bottom of any of these emails.",
     ],
