@@ -5,6 +5,7 @@
 // Errors carry only the operation and the HTTP status, never the response
 // body, which could echo an email address back.
 
+import type { CleanupColumn, CleanupStore } from "./cleanup.ts";
 import type { AddResult, Signup, WaitlistSendingStore } from "./store.ts";
 
 type Fetch = typeof fetch;
@@ -29,7 +30,7 @@ export class SupabaseError extends Error {
   }
 }
 
-export class SupabaseWaitlistStore implements WaitlistSendingStore {
+export class SupabaseWaitlistStore implements WaitlistSendingStore, CleanupStore {
   private readonly url: string;
   private readonly key: string;
   private readonly fetch: Fetch;
@@ -110,6 +111,20 @@ export class SupabaseWaitlistStore implements WaitlistSendingStore {
 
   dueReady(limit: number): Promise<Signup[]> {
     return this.select("select due ready", ["ready_sent_at=is.null"], limit);
+  }
+
+  /**
+   * For the 30-day cleanup (cleanup.ts). Asks for the count only
+   * (return=minimal, count=exact), so no row, and so no address, comes back.
+   */
+  async deleteOnOrBefore(column: CleanupColumn, cutoff: Date): Promise<number> {
+    const res = await this.request("cleanup", `waitlist_signups?${column}=lte.${encodeURIComponent(cutoff.toISOString())}`, {
+      method: "DELETE",
+      headers: this.headers({ Prefer: "return=minimal, count=exact" }),
+    });
+    // Content-Range: "*/3" (or "0-2/3"); the total follows the slash.
+    const total = Number(res.headers.get("content-range")?.split("/")[1]);
+    return Number.isFinite(total) ? total : 0;
   }
 }
 
