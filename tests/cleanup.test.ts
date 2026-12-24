@@ -18,7 +18,7 @@ interface Row {
 
 /**
  * A stand-in for PostgREST's DELETE on waitlist_signups: applies the
- * `<column>=lte.<timestamp>` filter to the rows and answers like PostgREST
+ * `unsubscribed_at=lte.<timestamp>` filter to the rows and answers like PostgREST
  * does with Prefer: count=exact, return=minimal (204, Content-Range "*\/n").
  */
 function fakeSupabase(rows: Row[]) {
@@ -31,12 +31,12 @@ function fakeSupabase(rows: Row[]) {
     const entries = [...url.searchParams.entries()];
     assert.equal(entries.length, 1, "one filter per delete");
     const [column, filter] = entries[0];
-    assert.ok(column === "unsubscribed_at" || column === "ready_sent_at");
+    assert.equal(column, "unsubscribed_at", "only unsubscribed people are deleted");
     const match = /^lte\.(.+)$/.exec(filter);
     assert.ok(match, "deletes at or before the cutoff");
     const cutoff = new Date(match[1]).getTime();
     const doomed = rows.filter((r) => {
-      const at = r[column as "unsubscribed_at" | "ready_sent_at"];
+      const at = r.unsubscribed_at;
       return at !== null && new Date(at).getTime() <= cutoff;
     });
     for (const r of doomed) rows.splice(rows.indexOf(r), 1);
@@ -63,43 +63,30 @@ test("cleanup: 30 days after unsubscribing, deleted; 29 days, kept", async () =>
   ];
   const { impl } = fakeSupabase(rows);
   const result = await runCleanup(new SupabaseWaitlistStore("https://x.supabase.co", "k", impl), { now: NOW });
-  assert.deepEqual(result, { unsubscribed: 3, afterReady: 0 });
+  assert.deepEqual(result, { unsubscribed: 3 });
   assert.deepEqual(rows.map((r) => r.id), [1, 2]);
 });
 
-test("cleanup: 30 days after email 3, deleted even if still subscribed; 29 days, kept", async () => {
+test("cleanup keeps everyone still subscribed, also after email 3, and recent unsubscribes", async () => {
   const rows = [
-    row(1, null, daysAgo(29)),
-    row(2, null, daysAgo(30)),
-    row(3, null, daysAgo(45)),
-  ];
-  const { impl } = fakeSupabase(rows);
-  const result = await runCleanup(new SupabaseWaitlistStore("https://x.supabase.co", "k", impl), { now: NOW });
-  assert.deepEqual(result, { unsubscribed: 0, afterReady: 2 });
-  assert.deepEqual(rows.map((r) => r.id), [1]);
-});
-
-test("cleanup keeps subscribed people without email 3, and anything recent", async () => {
-  const rows = [
-    row(1, null, null), // subscribed, no email 3: stays, however old
+    row(1, null, null), // subscribed, no email 3: stays
     row(2, daysAgo(1), null), // just unsubscribed
-    row(3, null, daysAgo(0)), // email 3 today
-    row(4, daysAgo(10), daysAgo(20)), // both recent
-    row(5, daysAgo(31), daysAgo(5)), // unsubscribed long ago: goes
-    row(6, daysAgo(5), daysAgo(31)), // email 3 long ago: goes
+    row(3, null, daysAgo(31)), // email 3 long ago, still subscribed: stays
+    row(4, null, daysAgo(400)), // same, a year on
+    row(5, daysAgo(10), daysAgo(20)), // unsubscribed recently after email 3
+    row(6, daysAgo(31), daysAgo(45)), // unsubscribed long ago after email 3: goes
   ];
   const { impl } = fakeSupabase(rows);
   const result = await runCleanup(new SupabaseWaitlistStore("https://x.supabase.co", "k", impl), { now: NOW });
-  assert.deepEqual(result, { unsubscribed: 1, afterReady: 1 });
-  assert.deepEqual(rows.map((r) => r.id), [1, 2, 3, 4]);
+  assert.deepEqual(result, { unsubscribed: 1 });
+  assert.deepEqual(rows.map((r) => r.id), [1, 2, 3, 4, 5]);
 });
 
 test("cleanup deletes through the REST API, asking for a count and no rows back", async () => {
   const { impl, calls } = fakeSupabase([]);
   await runCleanup(new SupabaseWaitlistStore("https://x.supabase.co", "sb_secret_k", impl), { now: NOW });
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "https://x.supabase.co/rest/v1/waitlist_signups?unsubscribed_at=lte.2026-11-24T06%3A00%3A00.000Z");
-  assert.equal(calls[1].url, "https://x.supabase.co/rest/v1/waitlist_signups?ready_sent_at=lte.2026-11-24T06%3A00%3A00.000Z");
   for (const c of calls) {
     const headers = c.init.headers as Record<string, string>;
     assert.equal(headers.Prefer, "return=minimal, count=exact");
@@ -148,11 +135,11 @@ test("cron: the cleanup runs whatever WAITLIST_FORM and WAITLIST_LAUNCHED say, a
     }));
     assert.equal(res.status, 200, JSON.stringify(extra));
     const body = await res.json();
-    assert.deepEqual(body.cleanup, { unsubscribed: 1, afterReady: 1 });
-    assert.deepEqual(rows.map((r) => r.id), [3]);
+    assert.deepEqual(body.cleanup, { unsubscribed: 1 });
+    assert.deepEqual(rows.map((r) => r.id), [2, 3], "subscribed people stay, with or without email 3");
     assert.equal(jobRan, extra.WAITLIST_FORM === "supabase", "emails only when the real waitlist is on");
     assert.ok(!JSON.stringify([body, logged]).includes("gmail"), "no address answered or logged");
-    assert.match(String(logged[0]), /deleted 1 unsubscribed, 1 after email 3/);
+    assert.match(String(logged[0]), /^Waitlist cleanup deleted 1 unsubscribed$/);
   }
 });
 

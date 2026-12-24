@@ -5,7 +5,7 @@
 // Errors carry only the operation and the HTTP status, never the response
 // body, which could echo an email address back.
 
-import type { CleanupColumn, CleanupStore } from "./cleanup.ts";
+import type { CleanupStore } from "./cleanup.ts";
 import type { AddResult, Signup, WaitlistSendingStore } from "./store.ts";
 
 type Fetch = typeof fetch;
@@ -117,8 +117,8 @@ export class SupabaseWaitlistStore implements WaitlistSendingStore, CleanupStore
    * For the 30-day cleanup (cleanup.ts). Asks for the count only
    * (return=minimal, count=exact), so no row, and so no address, comes back.
    */
-  async deleteOnOrBefore(column: CleanupColumn, cutoff: Date): Promise<number> {
-    const res = await this.request("cleanup", `waitlist_signups?${column}=lte.${encodeURIComponent(cutoff.toISOString())}`, {
+  async deleteUnsubscribedOnOrBefore(cutoff: Date): Promise<number> {
+    const res = await this.request("cleanup", `waitlist_signups?unsubscribed_at=lte.${encodeURIComponent(cutoff.toISOString())}`, {
       method: "DELETE",
       headers: this.headers({ Prefer: "return=minimal, count=exact" }),
     });

@@ -1,8 +1,9 @@
 // The daily cron, called by Vercel Cron (vercel.json) with
 // "Authorization: Bearer $CRON_SECRET". Answers and logs counts only.
 //
-// 1. The 30-day cleanup (cleanup.ts) always runs, whatever WAITLIST_FORM or
-//    WAITLIST_LAUNCHED say, since rows may already exist.
+// 1. The 30-day cleanup of unsubscribed addresses (cleanup.ts) always runs,
+//    whatever WAITLIST_FORM or WAITLIST_LAUNCHED say, since rows may already
+//    exist.
 // 2. The emails (jobs.ts) go out only when the real waitlist is on
 //    (WAITLIST_FORM=supabase).
 // Either part failing makes the run answer 500, after the other has run.
@@ -36,7 +37,7 @@ export async function handleWaitlistCron(request: Request, deps: CronDeps = {}):
   let cleanup: CleanupResult | { error: string };
   try {
     cleanup = await runCleanup(getCleanupStore(env, fetchImpl), { now });
-    console.log(`Waitlist cleanup deleted ${cleanup.unsubscribed} unsubscribed, ${cleanup.afterReady} after email 3`);
+    console.log(`Waitlist cleanup deleted ${cleanup.unsubscribed} unsubscribed`);
   } catch {
     // No error details: they could carry an address.
     failed = true;
