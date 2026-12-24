@@ -16,7 +16,7 @@ export interface EmailContent {
 
 type Piece = string | { href: string; text: string };
 
-const SIGN_OFF: Piece[][] = [["Regards,\nEric\nThamani"]];
+const SIGN_OFF: Piece[][] = [["Regards,\nAnne\nThamani"]];
 
 export const welcomeEmail: EmailContent = {
   subject: "You are on the Thamani iPhone list",

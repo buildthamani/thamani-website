@@ -17,7 +17,7 @@ const ENV = {
   SUPABASE_SERVICE_ROLE_KEY: "service-key",
   RESEND_API_KEY: "re_key",
   WAITLIST_UNSUBSCRIBE_SECRET: SECRET,
-  WAITLIST_EMAIL_FROM_ADDRESS: "eric@thamani.app",
+  WAITLIST_EMAIL_FROM_ADDRESS: "anne@thamani.app",
   WAITLIST_EMAIL_REPLY_TO: "hello@thamani.app",
 };
 
@@ -40,7 +40,7 @@ test("config: names what is missing, never values; refuses placeholders", () => 
   );
   assert.throws(() => readWaitlistConfig({ ...ENV, WAITLIST_UNSUBSCRIBE_SECRET: "short" }), /32 characters/);
   const c = readWaitlistConfig(ENV);
-  assert.equal(c.from, "Eric at Thamani <eric@thamani.app>");
+  assert.equal(c.from, "Anne at Thamani <anne@thamani.app>");
   assert.equal(c.supabaseUrl, "https://example.supabase.co");
   assert.equal(c.siteUrl, "https://www.thamani.app");
   assert.equal(c.setupEmailOn, false, "email 2 is off unless switched on");
@@ -109,7 +109,7 @@ test("emails use the draft's exact words, an unsubscribe link and one-click head
   const r = renderEmail(welcomeEmail, "https://www.thamani.app", createUnsubscribeToken(5, SECRET));
   assert.equal(r.subject, "You are on the Thamani iPhone list");
   assert.ok(r.text.includes("Thank you for joining the waitlist. Thamani is coming soon to iPhone"));
-  assert.ok(r.text.includes("Regards,\nEric\nThamani"));
+  assert.ok(r.text.includes("Regards,\nAnne\nThamani"));
   assert.ok(r.html.includes("Here is what happens next."), "preview line");
   assert.match(r.text, /Unsubscribe: https:\/\/www\.thamani\.app\/unsubscribe\?t=5\./);
   assert.match(r.headers["List-Unsubscribe"], /^<https:\/\/www\.thamani\.app\/api\/unsubscribe\?t=5\..+>$/);
@@ -132,15 +132,15 @@ test("emails use the draft's exact words, an unsubscribe link and one-click head
   assert.ok(withDays.text.includes("You can use Thamani free for up to 14 days. Then KES 299 a month."));
 });
 
-test("resend mailer sends from Eric at Thamani with reply-to, headers and an idempotency key", async () => {
+test("resend mailer sends from Anne at Thamani with reply-to, headers and an idempotency key", async () => {
   const { impl, calls } = fakeFetch(() => Response.json({ id: "x" }));
-  const mailer = new ResendMailer("re_key", "Eric at Thamani <eric@thamani.app>", "hello@thamani.app", impl);
+  const mailer = new ResendMailer("re_key", "Anne at Thamani <anne@thamani.app>", "hello@thamani.app", impl);
   await mailer.send({ to: "a@gmail.com", subject: "s", text: "t", html: "h", headers: { A: "b" }, idempotencyKey: "k1" });
   const body = JSON.parse(String(calls[0].init.body));
   assert.equal(calls[0].url, "https://api.resend.com/emails");
   assert.equal((calls[0].init.headers as Record<string, string>)["Idempotency-Key"], "k1");
   assert.deepEqual(body.to, ["a@gmail.com"]);
-  assert.equal(body.from, "Eric at Thamani <eric@thamani.app>");
+  assert.equal(body.from, "Anne at Thamani <anne@thamani.app>");
   assert.equal(body.reply_to, "hello@thamani.app");
 
   const failing = new ResendMailer("k", "f", "r", fakeFetch(() => new Response("a@gmail.com", { status: 429 })).impl);

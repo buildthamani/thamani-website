@@ -10,7 +10,7 @@ export interface WaitlistConfig {
   supabaseUrl: string;
   supabaseServiceRoleKey: string;
   resendApiKey: string;
-  /** "Eric at Thamani <address>" */
+  /** "Anne at Thamani <address>": the waitlist emails come from Anne. */
   from: string;
   replyTo: string;
   siteUrl: string;
@@ -28,7 +28,7 @@ export interface WaitlistConfig {
   ready: ReadyCheck;
 }
 
-export const SENDER_NAME = "Eric at Thamani";
+export const SENDER_NAME = "Anne at Thamani";
 const PLACEHOLDER = "REPLACE_ME";
 
 export const REQUIRED_ENV = [
