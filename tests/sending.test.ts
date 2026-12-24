@@ -180,6 +180,28 @@ function assertPsAfterSignOff(content: Parameters<typeof renderEmail>[0], ps: st
   assert.equal(r.html.split("PS:").length, 2, "one PS in the html");
 }
 
+test("email 1 reads word for word as draft 19", () => {
+  const r = renderEmail(welcomeEmail, "https://www.thamani.app", "1.x");
+  assert.equal(welcomeEmail.subject, "You are on the Thamani iPhone list");
+  assert.equal(welcomeEmail.preview, "Here is what happens next.");
+  assert.equal(
+    r.text,
+    [
+      "Hi,",
+      "Thank you for joining the waitlist. Thamani is coming soon to iPhone, and I will email you the link when you can download it.",
+      "You do not need to do anything for now. If you change your mind, you can unsubscribe at the bottom of any of these emails.",
+      "Regards,\nAnne\nThamani",
+      PS_LINES.welcome,
+      "",
+      "Unsubscribe: https://www.thamani.app/unsubscribe?t=1.x",
+    ].join("\n\n"),
+  );
+  for (const removed of ["Before then", "one more email", "takes longer than we expect", "an update as well"]) {
+    assert.equal(r.text.includes(removed), false, `text drops "${removed}"`);
+    assert.equal(r.html.includes(removed), false, `html drops "${removed}"`);
+  }
+});
+
 test("email 1 has its PS after the sign-off and before the unsubscribe link", () => {
   assertPsAfterSignOff(welcomeEmail, PS_LINES.welcome);
 });
