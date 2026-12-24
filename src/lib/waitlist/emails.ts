@@ -60,6 +60,7 @@ export const setupEmail: EmailContent = {
     [
       "One thing to know before you start is that your record begins on the day you set it up. The first version cannot bring in your earlier messages, so if you join in the middle of a month, you will only see the part that comes after.",
     ],
+    ["You only need to set up the Shortcut once. If you change phones or reinstall Thamani, you will need to set it up again."],
     ["You do not need to set up anything yet. I will send you the link and a guide when the app is ready."],
     ...signOffWithPs(
       "PS: You are still just a fog away from your financial goals. Setting up the Shortcut is how you will start to clear it on your iPhone.",
