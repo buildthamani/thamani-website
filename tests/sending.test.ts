@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readReadyInputs, readWaitlistConfig, type WaitlistConfig } from "../src/lib/waitlist/config.ts";
 import { firstEmailSender, getBackend } from "../src/lib/waitlist/backend.ts";
 import { createWaitlistHandler } from "../src/lib/waitlist/handler.ts";
-import { SupabaseRateLimiter, SupabaseWaitlistStore } from "../src/lib/waitlist/supabase.ts";
+import { SupabaseRateLimiter, SupabaseWaitlistStore, supabaseHeaders } from "../src/lib/waitlist/supabase.ts";
 import { MailerError, ResendMailer, type Mailer, type OutgoingEmail } from "../src/lib/waitlist/mailer.ts";
 import { readyEmail, renderEmail, setupEmail, welcomeEmail } from "../src/lib/waitlist/emails.ts";
 import { createUnsubscribeToken, verifyUnsubscribeToken } from "../src/lib/waitlist/unsubscribe.ts";
@@ -93,6 +93,21 @@ test("rate limit uses consume_rate_limit", async () => {
   assert.equal(await limiter.consume("waitlist-join:abc"), false);
   assert.equal(calls[0].url, "https://x.supabase.co/rest/v1/rpc/consume_rate_limit");
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), { p_key: "waitlist-join:abc", p_window_seconds: 600, p_max: 5 });
+});
+
+test("supabase: an sb_secret_ key goes on apikey only, a legacy JWT key keeps Bearer", async () => {
+  const secret = "sb_secret_test";
+  const { impl, calls } = fakeFetch(() => Response.json(true));
+  await new SupabaseWaitlistStore("https://x.supabase.co", secret, impl).dueReady(1);
+  await new SupabaseRateLimiter("https://x.supabase.co", secret, 5, 600, impl).consume("k");
+  for (const c of calls) {
+    const h = c.init.headers as Record<string, string>;
+    assert.equal(h.apikey, secret);
+    assert.ok(!("Authorization" in h), "no Bearer header with a new secret key");
+  }
+  const legacy = supabaseHeaders("eyJhbGciOi.legacy.jwt");
+  assert.equal(legacy.apikey, "eyJhbGciOi.legacy.jwt");
+  assert.equal(legacy.Authorization, "Bearer eyJhbGciOi.legacy.jwt");
 });
 
 test("unsubscribe tokens name the row id, not the email, and can't be forged", () => {

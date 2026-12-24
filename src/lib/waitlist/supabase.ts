@@ -9,6 +9,19 @@ import type { AddResult, Signup, WaitlistSendingStore } from "./store.ts";
 
 type Fetch = typeof fetch;
 
+/**
+ * Headers for the REST API. The new secret keys (sb_secret_...) are not JWTs,
+ * so they go on the apikey header only: Supabase says "Send publishable and
+ * secret keys on the `apikey` header, not on `Authorization: Bearer`"
+ * (https://supabase.com/docs/guides/getting-started/api-keys). A legacy
+ * service_role key is a JWT and keeps the Bearer header it has always had.
+ */
+export function supabaseHeaders(key: string, extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = { apikey: key, "Content-Type": "application/json" };
+  if (!key.startsWith("sb_")) headers.Authorization = `Bearer ${key}`;
+  return { ...headers, ...extra };
+}
+
 export class SupabaseError extends Error {
   constructor(operation: string, status: number) {
     super(`Supabase ${operation} failed (${status})`);
@@ -28,12 +41,7 @@ export class SupabaseWaitlistStore implements WaitlistSendingStore {
   }
 
   private headers(extra: Record<string, string> = {}): Record<string, string> {
-    return {
-      apikey: this.key,
-      Authorization: `Bearer ${this.key}`,
-      "Content-Type": "application/json",
-      ...extra,
-    };
+    return supabaseHeaders(this.key, extra);
   }
 
   private async request(operation: string, path: string, init: RequestInit): Promise<Response> {
@@ -125,7 +133,7 @@ export class SupabaseRateLimiter {
   async consume(key: string): Promise<boolean> {
     const res = await this.fetch(`${this.url}/rest/v1/rpc/consume_rate_limit`, {
       method: "POST",
-      headers: { apikey: this.key, Authorization: `Bearer ${this.key}`, "Content-Type": "application/json" },
+      headers: supabaseHeaders(this.key),
       body: JSON.stringify({ p_key: key, p_window_seconds: this.windowSeconds, p_max: this.max }),
     });
     if (!res.ok) throw new SupabaseError("rate limit", res.status);
