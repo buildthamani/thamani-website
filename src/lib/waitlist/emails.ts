@@ -24,7 +24,7 @@ const SIGN_OFF: Piece[][] = [["Regards,\nAnne\nThamani"]];
 const signOffWithPs = (ps: string): Piece[][] => [...SIGN_OFF, [ps]];
 
 export const welcomeEmail: EmailContent = {
-  subject: "You are on the Thamani iPhone list",
+  subject: "Welcome to Thamani",
   preview: "Here is what happens next.",
   paragraphs: [
     ["Hi,"],
@@ -82,7 +82,7 @@ export interface ReadyEmailInputs {
 /** Sent by hand at launch (scripts/send-ready-email.ts). */
 export function readyEmail({ appStoreUrl, setupGuideUrl, freeDaysTerms }: ReadyEmailInputs): EmailContent {
   return {
-    subject: "Thamani is ready for your iPhone",
+    subject: "Thamani is here",
     preview: "Your download link and the setup guide.",
     paragraphs: [
       ["Hi,"],

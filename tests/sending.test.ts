@@ -130,7 +130,7 @@ const PS_LINES = {
 
 test("emails use the draft's exact words, an unsubscribe link and one-click headers", () => {
   const r = renderEmail(welcomeEmail, "https://www.thamani.app", createUnsubscribeToken(5, SECRET));
-  assert.equal(r.subject, "You are on the Thamani iPhone list");
+  assert.equal(r.subject, "Welcome to Thamani");
   assert.ok(r.text.includes("Thank you for joining the waitlist. Thamani is coming soon to iPhone"));
   assert.ok(r.text.includes("Regards,\nAnne\nThamani"));
   assert.ok(r.text.includes(PS_LINES.welcome));
@@ -182,7 +182,7 @@ function assertPsAfterSignOff(content: Parameters<typeof renderEmail>[0], ps: st
 
 test("email 1 reads word for word as draft 19", () => {
   const r = renderEmail(welcomeEmail, "https://www.thamani.app", "1.x");
-  assert.equal(welcomeEmail.subject, "You are on the Thamani iPhone list");
+  assert.equal(welcomeEmail.subject, "Welcome to Thamani");
   assert.equal(welcomeEmail.preview, "Here is what happens next.");
   assert.equal(
     r.text,
@@ -425,7 +425,7 @@ test("switch on: a new joiner gets email 3 right away, not email 1", async () =>
   const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
   await firstEmailSender(sendingWith(store, mailer, config))!({ id: 5, email: "a@gmail.com", round: 0 });
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].subject, "Thamani is ready for your iPhone");
+  assert.equal(sent[0].subject, "Thamani is here");
   assert.ok(sent[0].text.includes(READY.READY_APP_STORE_URL));
   assert.equal(sent[0].idempotencyKey, "waitlist-ready-5");
   assert.deepEqual(store.marked, ["ready_sent_at:5"]);
@@ -436,7 +436,7 @@ test("switch on: someone rejoining after unsubscribing gets email 3 again, with 
   const store = new FakeStore();
   const config = readWaitlistConfig({ ...ENV, ...READY, WAITLIST_LAUNCHED: "on" });
   await firstEmailSender(sendingWith(store, mailer, config))!({ id: 5, email: "a@gmail.com", round: 2 });
-  assert.equal(sent[0].subject, "Thamani is ready for your iPhone");
+  assert.equal(sent[0].subject, "Thamani is here");
   assert.equal(sent[0].idempotencyKey, "waitlist-ready-5-2");
 });
 
